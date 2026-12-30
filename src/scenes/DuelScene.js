@@ -103,6 +103,7 @@ export default class DuelScene extends Phaser.Scene {
       { x: 640, y: 565, width: 190, height: 18 }
     ];
 
+    this.platformDefinitions = definitions;
     const g = this.add.graphics();
     for (const p of definitions) {
       g.fillStyle(0x172638, 0.98);
@@ -186,7 +187,7 @@ export default class DuelScene extends Phaser.Scene {
 
     this.performanceState = {
       players: [
-        { x: 300, y: 655, facing: 1, health: 100, attackTimer: 0, hitFlash: 0, jumpRemaining: 0 },
+        { x: 300, y: 655, vy: 0, grounded: true, facing: 1, health: 100, attackTimer: 0, hitFlash: 0 },
         { x: 980, y: 655, facing: -1, health: 100, attackTimer: 0, hitFlash: 0 }
       ],
       connected: [true, true],
@@ -223,6 +224,37 @@ export default class DuelScene extends Phaser.Scene {
     }).setOrigin(0.5, 0).setDepth(20);
   }
 
+  updatePerformanceCharacterPhysics(character, dt) {
+    const previousY = character.y;
+    character.vy += 1750 * dt;
+    const nextY = character.y + character.vy * dt;
+    character.grounded = false;
+
+    let landingPlatform = null;
+    for (const platform of this.platformDefinitions) {
+      const platformLeft = platform.x - platform.width / 2;
+      const platformRight = platform.x + platform.width / 2;
+      const overlapsPlatform = character.x + 18 > platformLeft
+        && character.x - 18 < platformRight;
+      const crossesPlatformTop = character.vy >= 0
+        && previousY <= platform.y
+        && nextY >= platform.y;
+
+      if (overlapsPlatform && crossesPlatformTop
+        && (!landingPlatform || platform.y < landingPlatform.y)) {
+        landingPlatform = platform;
+      }
+    }
+
+    if (landingPlatform) {
+      character.y = landingPlatform.y;
+      character.vy = 0;
+      character.grounded = true;
+    } else {
+      character.y = nextY;
+    }
+  }
+
   updatePerformanceSimulation(time, delta) {
     const dt = Math.min(Math.max(delta / 1000, 0), 0.05);
     const [player, bot] = this.performanceState.players;
@@ -236,8 +268,9 @@ export default class DuelScene extends Phaser.Scene {
       player.facing = bot.x >= player.x ? 1 : -1;
     }
 
-    if (input.jumpPressed && player.jumpRemaining <= 0) {
-      player.jumpRemaining = 0.72;
+    if (input.jumpPressed && player.grounded) {
+      player.vy = -760;
+      player.grounded = false;
     }
     if (input.attackPressed && player.attackTimer <= 0) {
       player.attackTimer = 0.28;
@@ -245,11 +278,7 @@ export default class DuelScene extends Phaser.Scene {
     input.jumpPressed = false;
     input.attackPressed = false;
 
-    player.jumpRemaining = Math.max(0, player.jumpRemaining - dt);
-    const jumpProgress = 0.72 - player.jumpRemaining;
-    player.y = 655 - (player.jumpRemaining > 0
-      ? Math.sin((jumpProgress / 0.72) * Math.PI) * 110
-      : 0);
+    this.updatePerformanceCharacterPhysics(player, dt);
     player.attackTimer = Math.max(0, player.attackTimer - dt);
 
     this.performanceElapsed += dt;
