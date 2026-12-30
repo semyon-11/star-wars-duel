@@ -106,7 +106,8 @@ function startGame() {
     render: {
       antialias: true,
       pixelArt: false,
-      roundPixels: false
+      roundPixels: false,
+      powerPreference: 'high-performance'
     }
   };
 
