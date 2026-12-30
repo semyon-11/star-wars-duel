@@ -4,6 +4,7 @@ import { NETWORK_URL } from './config.js';
 import './style.css';
 
 const elements = {
+  app: document.querySelector('#app'),
   homeCard: document.querySelector('#home-card'),
   roomCard: document.querySelector('#room-card'),
   performanceCard: document.querySelector('#performance-card'),
@@ -69,6 +70,7 @@ function setButtonsDisabled(disabled) {
 }
 
 function showRoomInterface(code) {
+  elements.app.classList.add('in-game');
   elements.homeCard.hidden = true;
   elements.roomCard.hidden = false;
   elements.gameShell.hidden = false;
@@ -131,6 +133,7 @@ function startGame({ performanceMode = false } = {}) {
 function startPerformanceTest() {
   if (game) return;
 
+  elements.app.classList.add('in-game');
   resetInput();
   elements.homeCard.hidden = true;
   elements.roomCard.hidden = true;
@@ -148,6 +151,7 @@ function exitPerformanceTest() {
   resetInput();
   elements.performanceCard.hidden = true;
   elements.gameShell.hidden = true;
+  elements.app.classList.remove('in-game');
   elements.homeCard.hidden = false;
 }
 
@@ -392,6 +396,7 @@ function leaveRoom() {
   window.duelNetwork = { slot: null, state: null };
   elements.roomCard.hidden = true;
   elements.gameShell.hidden = true;
+  elements.app.classList.remove('in-game');
   elements.homeCard.hidden = false;
   elements.roomInput.value = '';
   setButtonsDisabled(false);
