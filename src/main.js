@@ -1,0 +1,306 @@
+import Phaser from 'phaser';
+import DuelScene from './scenes/DuelScene.js';
+import { NETWORK_URL } from './config.js';
+import './style.css';
+
+const elements = {
+  homeCard: document.querySelector('#home-card'),
+  roomCard: document.querySelector('#room-card'),
+  gameShell: document.querySelector('#game-shell'),
+  createButton: document.querySelector('#create-room'),
+  joinButton: document.querySelector('#join-room'),
+  roomInput: document.querySelector('#room-code-input'),
+  homeStatus: document.querySelector('#home-status'),
+  roomStatus: document.querySelector('#room-status'),
+  roomCode: document.querySelector('#room-code-display'),
+  playerRole: document.querySelector('#player-role'),
+  copyButton: document.querySelector('#copy-invite'),
+  leaveButton: document.querySelector('#leave-room')
+};
+
+const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const INPUT_SEND_INTERVAL_MS = 50;
+
+let socket = null;
+let game = null;
+let currentRoomCode = null;
+let localPlayerSlot = null;
+let inputTimer = null;
+let hasEnteredRoom = false;
+
+window.duelNetwork = { slot: null, state: null };
+window.duelInput = {
+  left: false,
+  right: false,
+  jumpPressed: false,
+  attackPressed: false
+};
+
+function setHomeStatus(message, isError = false) {
+  elements.homeStatus.textContent = message;
+  elements.homeStatus.classList.toggle('error', isError);
+}
+
+function setRoomStatus(message, isError = false) {
+  elements.roomStatus.textContent = message;
+  elements.roomStatus.classList.toggle('error', isError);
+}
+
+function makeRoomCode() {
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  return [...bytes].map((value) => ROOM_ALPHABET[value % ROOM_ALPHABET.length]).join('');
+}
+
+function setButtonsDisabled(disabled) {
+  elements.createButton.disabled = disabled;
+  elements.joinButton.disabled = disabled;
+  elements.roomInput.disabled = disabled;
+}
+
+function showRoomInterface(code) {
+  elements.homeCard.hidden = true;
+  elements.roomCard.hidden = false;
+  elements.gameShell.hidden = false;
+  elements.roomCode.textContent = code;
+  const inviteUrl = new URL(window.location.href);
+  inviteUrl.searchParams.set('room', code);
+  history.replaceState(null, '', inviteUrl);
+}
+
+function updateRoomStatus(state) {
+  if (!state || localPlayerSlot === null) return;
+
+  const connectedCount = state.connected.filter(Boolean).length;
+  const role = localPlayerSlot === 0 ? 'Игрок 1 · СИНИЙ МЕЧ' : 'Игрок 2 · КРАСНЫЙ МЕЧ';
+  elements.playerRole.textContent = `Ты подключён как ${role}.`;
+
+  if (state.gameOver) {
+    const result = state.winner === localPlayerSlot ? 'Ты победил! Можно сыграть ещё раз.' : 'Ты проиграл. Можно сыграть ещё раз.';
+    setRoomStatus(result);
+  } else if (connectedCount === 2 && state.started) {
+    setRoomStatus('Оба игрока подключены. Бой начался!');
+  } else {
+    setRoomStatus('Ожидаем второго игрока… Отправь ему код или ссылку комнаты.');
+  }
+}
+
+function startGame() {
+  if (game) return;
+
+  const config = {
+    type: Phaser.AUTO,
+    parent: 'game',
+    width: 1280,
+    height: 720,
+    backgroundColor: '#050914',
+    scale: {
+      mode: Phaser.Scale.FIT,
+      autoCenter: Phaser.Scale.CENTER_BOTH,
+      width: 1280,
+      height: 720
+    },
+    scene: [DuelScene],
+    render: {
+      antialias: true,
+      pixelArt: false,
+      roundPixels: false
+    }
+  };
+
+  game = new Phaser.Game(config);
+}
+
+function stopInputLoop() {
+  if (inputTimer !== null) {
+    window.clearInterval(inputTimer);
+    inputTimer = null;
+  }
+}
+
+function startInputLoop() {
+  stopInputLoop();
+  inputTimer = window.setInterval(() => {
+    if (!socket || socket.readyState !== WebSocket.OPEN || localPlayerSlot === null) return;
+    const currentState = window.duelNetwork.state;
+    if (!currentState?.started || currentState.gameOver) return;
+
+    const input = window.duelInput;
+    const packet = {
+      type: 'input',
+      left: input.left,
+      right: input.right,
+      jumpPressed: input.jumpPressed,
+      attackPressed: input.attackPressed
+    };
+
+    try {
+      socket.send(JSON.stringify(packet));
+      input.jumpPressed = false;
+      input.attackPressed = false;
+    } catch {
+      setRoomStatus('Потеряно соединение. Попробуй подключиться снова.', true);
+    }
+  }, INPUT_SEND_INTERVAL_MS);
+}
+
+function resetInput() {
+  window.duelInput.left = false;
+  window.duelInput.right = false;
+  window.duelInput.jumpPressed = false;
+  window.duelInput.attackPressed = false;
+}
+
+window.addEventListener('blur', resetInput);
+
+function connectToRoom(code) {
+  if (!NETWORK_URL) {
+    setHomeStatus('Сначала нужно указать адрес опубликованного Cloudflare Worker в переменной VITE_NETWORK_URL.', true);
+    return;
+  }
+
+  if (socket) socket.close();
+  stopInputLoop();
+  resetInput();
+  localPlayerSlot = null;
+  currentRoomCode = code;
+  hasEnteredRoom = false;
+  setButtonsDisabled(true);
+  setHomeStatus('Подключаемся к комнате…');
+
+  let nextSocket;
+  try {
+    nextSocket = new WebSocket(`${NETWORK_URL}/room/${encodeURIComponent(code)}`);
+  } catch {
+    setHomeStatus('Не удалось создать соединение. Проверь адрес сетевого сервера.', true);
+    setButtonsDisabled(false);
+    return;
+  }
+
+  socket = nextSocket;
+
+  nextSocket.addEventListener('open', () => {
+    setHomeStatus('Соединение установлено. Получаем место в комнате…');
+  });
+
+  nextSocket.addEventListener('message', (event) => {
+    let message;
+    try {
+      message = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+
+    if (message.type === 'error') {
+      setRoomStatus(message.message || 'Ошибка комнаты.', true);
+      return;
+    }
+
+    if (message.type === 'welcome') {
+      localPlayerSlot = message.slot;
+      window.duelNetwork.slot = message.slot;
+      window.duelNetwork.state = message.state;
+      hasEnteredRoom = true;
+      setButtonsDisabled(false);
+      showRoomInterface(code);
+      startGame();
+      startInputLoop();
+      updateRoomStatus(message.state);
+      return;
+    }
+
+    if (message.type === 'state') {
+      window.duelNetwork.state = message.state;
+      if (hasEnteredRoom) updateRoomStatus(message.state);
+    }
+  });
+
+  nextSocket.addEventListener('error', () => {
+    if (socket !== nextSocket) return;
+    if (!hasEnteredRoom) {
+      setHomeStatus('Не удалось подключиться. Проверь адрес сервера и попробуй ещё раз.', true);
+      setButtonsDisabled(false);
+    }
+  });
+
+  nextSocket.addEventListener('close', (event) => {
+    if (socket !== nextSocket) return;
+    socket = null;
+    stopInputLoop();
+    resetInput();
+    if (hasEnteredRoom) {
+      setRoomStatus(event.code === 4409
+        ? 'Комната уже заполнена. Попроси друга проверить код.'
+        : 'Соединение закрыто. Нажми «Выйти» и подключись снова.', true);
+    } else {
+      setHomeStatus('Не удалось подключиться к комнате. Она может быть заполнена; проверь код и доступность сервера.', true);
+      setButtonsDisabled(false);
+    }
+  });
+}
+
+function createRoom() {
+  connectToRoom(makeRoomCode());
+}
+
+function joinRoom() {
+  const code = elements.roomInput.value.trim().toUpperCase();
+  if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) {
+    setHomeStatus('Введи шестизначный код комнаты.', true);
+    return;
+  }
+  connectToRoom(code);
+}
+
+async function copyInvite() {
+  if (!currentRoomCode) return;
+  const inviteUrl = new URL(window.location.href);
+  inviteUrl.searchParams.set('room', currentRoomCode);
+  try {
+    await navigator.clipboard.writeText(inviteUrl.toString());
+    setRoomStatus('Ссылка скопирована. Отправь её другу!');
+  } catch {
+    window.prompt('Скопируй ссылку-приглашение:', inviteUrl.toString());
+  }
+}
+
+function leaveRoom() {
+  stopInputLoop();
+  resetInput();
+  if (socket) {
+    socket.close(1000, 'Player left room');
+    socket = null;
+  }
+  if (game) {
+    game.destroy(true);
+    game = null;
+  }
+  currentRoomCode = null;
+  localPlayerSlot = null;
+  hasEnteredRoom = false;
+  window.duelNetwork = { slot: null, state: null };
+  elements.roomCard.hidden = true;
+  elements.gameShell.hidden = true;
+  elements.homeCard.hidden = false;
+  elements.roomInput.value = '';
+  setButtonsDisabled(false);
+  setHomeStatus('');
+  history.replaceState(null, '', window.location.pathname);
+}
+
+elements.createButton.addEventListener('click', createRoom);
+elements.joinButton.addEventListener('click', joinRoom);
+elements.roomInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') joinRoom();
+});
+elements.roomInput.addEventListener('input', () => {
+  elements.roomInput.value = elements.roomInput.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, '').slice(0, 6);
+});
+elements.copyButton.addEventListener('click', copyInvite);
+elements.leaveButton.addEventListener('click', leaveRoom);
+
+const inviteCode = new URLSearchParams(window.location.search).get('room');
+if (inviteCode && /^[A-HJ-NP-Z2-9]{6}$/i.test(inviteCode)) {
+  elements.roomInput.value = inviteCode.toUpperCase();
+  setHomeStatus('Друг отправил тебе приглашение. Нажми «Войти».');
+}

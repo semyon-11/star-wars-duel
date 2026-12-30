@@ -1,0 +1,20 @@
+{
+  "name": "star-wars-duel",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:network": "wrangler dev --config server/wrangler.jsonc --port 8787",
+    "deploy:network": "wrangler deploy --config server/wrangler.jsonc",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "phaser": "4.3.0"
+  },
+  "devDependencies": {
+    "vite": "8.4.6",
+    "wrangler": "^4.177.0"
+  }
+}
