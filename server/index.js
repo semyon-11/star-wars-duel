@@ -247,6 +247,19 @@ export class GameRoom extends DurableObject {
     if (slot !== 0 && slot !== 1) return;
 
     const now = Date.now();
+
+    // Keep otherwise idle room connections alive while players wait for an opponent.
+    if (packet.type === 'ping') {
+      attachment.lastMessageAt = now;
+      webSocket.serializeAttachment(attachment);
+      try {
+        webSocket.send(JSON.stringify({ type: 'pong', timestamp: now }));
+      } catch {
+        // The socket may close while replying to a heartbeat.
+      }
+      return;
+    }
+
     if (now - (attachment.lastMessageAt ?? 0) < 20) return;
     attachment.lastMessageAt = now;
     webSocket.serializeAttachment(attachment);
