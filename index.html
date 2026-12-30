@@ -23,6 +23,7 @@
           <h1>Вызови друга на дуэль</h1>
           <p class="intro">Создай комнату и отправь другу код. Каждый игрок сражается со своего компьютера.</p>
           <button id="create-room" class="primary-button" type="button">Создать комнату</button>
+          <button id="performance-mode" class="secondary-button performance-button" type="button">Одиночный тест производительности</button>
           <div class="join-divider"><span>ИЛИ ПОДКЛЮЧИТЬСЯ</span></div>
           <div class="join-row">
             <input id="room-code-input" type="text" inputmode="text" autocomplete="off" maxlength="6" placeholder="КОД КОМНАТЫ" aria-label="Код комнаты" />
@@ -45,6 +46,19 @@
           </div>
           <p id="player-role" class="player-role"></p>
           <p class="small-note">Когда друг подключится, бой начнётся автоматически.</p>
+        </div>
+
+        <div id="performance-card" class="room-card performance-card" hidden>
+          <div class="room-topline">
+            <div>
+              <div class="eyebrow">ЛОКАЛЬНЫЙ РЕЖИМ</div>
+              <div class="room-code">ТЕСТ FPS</div>
+            </div>
+            <button id="exit-performance" class="quiet-button" type="button">Выйти из теста</button>
+          </div>
+          <p class="status-message">Это одиночный тест: интернет и сетевой сервер не используются. Второй боец двигается автоматически.</p>
+          <p class="player-role">A / D — движение · Пробел — прыжок · ЛКМ — атака.</p>
+          <p class="small-note">Оставь тест открытым на 60–90 секунд и смотри на FPS, среднее и минимальное значение над ареной.</p>
         </div>
       </section>
 
