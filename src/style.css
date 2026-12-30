@@ -142,3 +142,88 @@ canvas { height: auto; }
   .join-row button { width: 100%; }
   .room-code { font-size: 25px; }
 }
+
+
+/* Keep the arena inside the visible laptop screen while a match is open. */
+#app.in-game {
+  padding: 8px 14px 10px;
+}
+
+#app.in-game .topbar {
+  padding: 0 2px 8px;
+}
+
+#app.in-game .lobby {
+  margin-bottom: 8px;
+}
+
+#app.in-game .room-card {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  width: 100%;
+  padding: 9px 12px;
+}
+
+#app.in-game .room-topline {
+  flex: 0 0 auto;
+  gap: 12px;
+}
+
+#app.in-game .room-code {
+  margin-top: 2px;
+  font-size: 20px;
+  letter-spacing: .15em;
+}
+
+#app.in-game .room-card .status-message {
+  flex: 1 1 240px;
+  min-height: 0;
+  margin: 0;
+  font-size: 11px;
+}
+
+#app.in-game .invite-row {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+#app.in-game .invite-row button {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 11px;
+}
+
+#app.in-game .room-card .player-role,
+#app.in-game .room-card .small-note {
+  display: none;
+}
+
+#app.in-game .performance-card .status-message,
+#app.in-game .performance-card .player-role,
+#app.in-game .performance-card .small-note {
+  display: none;
+}
+
+#app.in-game .game-shell {
+  width: min(1280px, 100%, calc((100vh - 190px) * 1.7777778));
+}
+
+#app.in-game .footer-note {
+  padding-top: 6px;
+}
+
+@media (max-width: 600px) {
+  #app.in-game {
+    padding: 8px 8px 10px;
+  }
+
+  #app.in-game .game-shell {
+    width: 100%;
+  }
+
+  #app.in-game .room-card {
+    gap: 8px;
+  }
+}
