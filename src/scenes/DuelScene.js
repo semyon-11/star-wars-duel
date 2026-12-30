@@ -27,20 +27,22 @@ export default class DuelScene extends Phaser.Scene {
     g.fillGradientStyle(0x071225, 0x071225, 0x02050d, 0x02050d, 1);
     g.fillRect(0, 0, 1280, 720);
 
+    // Keep the static star field and nebula in one Graphics object instead
+    // of creating more than 200 separate Game Objects.
     for (let i = 0; i < 210; i++) {
       const x = Phaser.Math.Between(0, 1280);
       const y = Phaser.Math.Between(0, 720);
       const radius = Math.random() > 0.94 ? 2 : 1;
       const alpha = Phaser.Math.FloatBetween(0.25, 0.85);
       const color = Math.random() > 0.88 ? 0x9bcfff : 0xe7f1ff;
-      this.add.circle(x, y, radius, color, alpha);
+      g.fillStyle(color, alpha);
+      g.fillCircle(x, y, radius);
     }
 
-    const haze = this.add.graphics();
-    haze.fillStyle(0x254d7a, 0.10);
-    haze.fillEllipse(430, 250, 760, 320);
-    haze.fillStyle(0x513b78, 0.08);
-    haze.fillEllipse(180, 470, 560, 190);
+    g.fillStyle(0x254d7a, 0.10);
+    g.fillEllipse(430, 250, 760, 320);
+    g.fillStyle(0x513b78, 0.08);
+    g.fillEllipse(180, 470, 560, 190);
   }
 
   drawDeathStar() {
@@ -89,9 +91,8 @@ export default class DuelScene extends Phaser.Scene {
       g.strokePath();
     }
 
-    const glow = this.add.graphics();
-    glow.fillStyle(0x9ccfff, 0.04);
-    glow.fillCircle(x - 160, y - 170, 115);
+    g.fillStyle(0x9ccfff, 0.04);
+    g.fillCircle(x - 160, y - 170, 115);
   }
 
   createPlatforms() {
@@ -102,8 +103,8 @@ export default class DuelScene extends Phaser.Scene {
       { x: 640, y: 565, width: 190, height: 18 }
     ];
 
+    const g = this.add.graphics();
     for (const p of definitions) {
-      const g = this.add.graphics();
       g.fillStyle(0x172638, 0.98);
       g.fillRoundedRect(p.x - p.width / 2, p.y, p.width, p.height, 5);
       g.fillStyle(0x435b73, 1);
@@ -335,13 +336,15 @@ export default class DuelScene extends Phaser.Scene {
     this.player2.render(delta);
     this.updateHealthBars();
 
-    const connectedCount = state.connected.filter(Boolean).length;
-    const waiting = !state.started && !state.gameOver;
-    this.waitingText.setVisible(waiting);
-    this.waitingSubtext.setVisible(waiting);
+    if (!this.performanceMode) {
+      const connectedCount = state.connected.filter(Boolean).length;
+      const waiting = !state.started && !state.gameOver;
+      this.waitingText.setVisible(waiting);
+      this.waitingSubtext.setVisible(waiting);
 
-    if (waiting) {
-      this.waitingText.setText(connectedCount === 0 ? 'ПОДКЛЮЧАЕМСЯ…' : 'ОЖИДАЕМ СОПЕРНИКА');
+      if (waiting) {
+        this.waitingText.setText(connectedCount === 0 ? 'ПОДКЛЮЧАЕМСЯ…' : 'ОЖИДАЕМ СОПЕРНИКА');
+      }
     }
 
     if (!this.performanceMode && state.gameOver && !this.lastGameOverState) {
