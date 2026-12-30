@@ -18,7 +18,7 @@ jobs:
   build:
     # Use the Windows runner pool for the build instead of the queue currently
     # affecting ubuntu-latest.
-    runs-on: windows-latest
+    runs-on: ubuntu-slim
     steps:
       - name: Checkout
         uses: actions/checkout@v4
