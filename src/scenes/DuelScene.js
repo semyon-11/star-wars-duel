@@ -178,18 +178,24 @@ export default class DuelScene extends Phaser.Scene {
     const barHeight = 13;
     const y = 62;
 
-    this.p1Bar.clear();
-    this.p1Bar.fillStyle(0x17263a, 0.95);
-    this.p1Bar.fillRoundedRect(28, y, barWidth, barHeight, 5);
-    this.p1Bar.fillStyle(0x39aaff, 1);
-    this.p1Bar.fillRoundedRect(28, y, barWidth * (this.player1.health / 100), barHeight, 5);
+    if (this.lastP1Health !== this.player1.health) {
+      this.p1Bar.clear();
+      this.p1Bar.fillStyle(0x17263a, 0.95);
+      this.p1Bar.fillRoundedRect(28, y, barWidth, barHeight, 5);
+      this.p1Bar.fillStyle(0x39aaff, 1);
+      this.p1Bar.fillRoundedRect(28, y, barWidth * (this.player1.health / 100), barHeight, 5);
+      this.lastP1Health = this.player1.health;
+    }
 
-    this.p2Bar.clear();
-    this.p2Bar.fillStyle(0x17263a, 0.95);
-    this.p2Bar.fillRoundedRect(1000, y, barWidth, barHeight, 5);
-    this.p2Bar.fillStyle(0xff4859, 1);
-    const p2Width = barWidth * (this.player2.health / 100);
-    this.p2Bar.fillRoundedRect(1000 + barWidth - p2Width, y, p2Width, barHeight, 5);
+    if (this.lastP2Health !== this.player2.health) {
+      this.p2Bar.clear();
+      this.p2Bar.fillStyle(0x17263a, 0.95);
+      this.p2Bar.fillRoundedRect(1000, y, barWidth, barHeight, 5);
+      this.p2Bar.fillStyle(0xff4859, 1);
+      const p2Width = barWidth * (this.player2.health / 100);
+      this.p2Bar.fillRoundedRect(1000 + barWidth - p2Width, y, p2Width, barHeight, 5);
+      this.lastP2Health = this.player2.health;
+    }
   }
 
   update(time, delta) {
