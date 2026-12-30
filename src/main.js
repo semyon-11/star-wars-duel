@@ -20,12 +20,14 @@ const elements = {
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const INPUT_SEND_INTERVAL_MS = 50;
+const HEARTBEAT_INTERVAL_MS = 25_000;
 
 let socket = null;
 let game = null;
 let currentRoomCode = null;
 let localPlayerSlot = null;
 let inputTimer = null;
+let heartbeatTimer = null;
 let hasEnteredRoom = false;
 
 window.duelNetwork = { slot: null, state: null };
@@ -118,6 +120,30 @@ function stopInputLoop() {
   }
 }
 
+function stopHeartbeat() {
+  if (heartbeatTimer !== null) {
+    window.clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+  }
+}
+
+function startHeartbeat(targetSocket) {
+  stopHeartbeat();
+
+  const sendPing = () => {
+    if (socket !== targetSocket || targetSocket.readyState !== WebSocket.OPEN) return;
+
+    try {
+      targetSocket.send(JSON.stringify({ type: 'ping' }));
+    } catch {
+      setRoomStatus('Проверка соединения не удалась. Переподключись к комнате.', true);
+    }
+  };
+
+  sendPing();
+  heartbeatTimer = window.setInterval(sendPing, HEARTBEAT_INTERVAL_MS);
+}
+
 function startInputLoop() {
   stopInputLoop();
   inputTimer = window.setInterval(() => {
@@ -159,6 +185,7 @@ function connectToRoom(code) {
     return;
   }
 
+  stopHeartbeat();
   if (socket) socket.close();
   stopInputLoop();
   resetInput();
@@ -181,6 +208,7 @@ function connectToRoom(code) {
 
   nextSocket.addEventListener('open', () => {
     setHomeStatus('Соединение установлено. Получаем место в комнате…');
+    startHeartbeat(nextSocket);
   });
 
   nextSocket.addEventListener('message', (event) => {
@@ -190,6 +218,8 @@ function connectToRoom(code) {
     } catch {
       return;
     }
+
+    if (message.type === 'pong') return;
 
     if (message.type === 'error') {
       setRoomStatus(message.message || 'Ошибка комнаты.', true);
@@ -226,6 +256,7 @@ function connectToRoom(code) {
   nextSocket.addEventListener('close', (event) => {
     if (socket !== nextSocket) return;
     socket = null;
+    stopHeartbeat();
     stopInputLoop();
     resetInput();
     if (hasEnteredRoom) {
@@ -265,6 +296,7 @@ async function copyInvite() {
 }
 
 function leaveRoom() {
+  stopHeartbeat();
   stopInputLoop();
   resetInput();
   if (socket) {
