@@ -85,6 +85,7 @@ button:disabled { opacity: .55; cursor: wait; }
   transition: background .15s ease, border-color .15s ease, transform .15s ease;
 }
 .primary-button { width: 100%; border: 1px solid #6dbbff; color: #04101d; background: #8fd0ff; }
+.performance-button { width: 100%; margin-top: 10px; }
 .primary-button:hover { background: #b0e0ff; transform: translateY(-1px); }
 .secondary-button { border: 1px solid rgba(139, 173, 215, .35); color: #dce9f8; background: rgba(44, 67, 98, .45); }
 .secondary-button:hover, .quiet-button:hover { border-color: rgba(160, 202, 255, .7); background: rgba(65, 96, 136, .55); }
