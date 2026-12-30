@@ -6,6 +6,9 @@ import './style.css';
 const elements = {
   homeCard: document.querySelector('#home-card'),
   roomCard: document.querySelector('#room-card'),
+  performanceCard: document.querySelector('#performance-card'),
+  performanceButton: document.querySelector('#performance-mode'),
+  exitPerformanceButton: document.querySelector('#exit-performance'),
   gameShell: document.querySelector('#game-shell'),
   createButton: document.querySelector('#create-room'),
   joinButton: document.querySelector('#join-room'),
@@ -87,7 +90,13 @@ function updateRoomStatus(state) {
   }
 }
 
-function startGame() {
+class PerformanceScene extends DuelScene {
+  constructor() {
+    super({ key: 'PerformanceScene', performanceMode: true });
+  }
+}
+
+function startGame({ performanceMode = false } = {}) {
   if (game) return;
 
   const config = {
@@ -102,7 +111,7 @@ function startGame() {
       width: 1280,
       height: 720
     },
-    scene: [DuelScene],
+    scene: performanceMode ? [PerformanceScene] : [DuelScene],
     render: {
       antialias: true,
       pixelArt: false,
@@ -112,6 +121,29 @@ function startGame() {
   };
 
   game = new Phaser.Game(config);
+}
+
+function startPerformanceTest() {
+  if (game) return;
+
+  resetInput();
+  elements.homeCard.hidden = true;
+  elements.roomCard.hidden = true;
+  elements.performanceCard.hidden = false;
+  elements.gameShell.hidden = false;
+  startGame({ performanceMode: true });
+}
+
+function exitPerformanceTest() {
+  if (game) {
+    game.destroy(true);
+    game = null;
+  }
+
+  resetInput();
+  elements.performanceCard.hidden = true;
+  elements.gameShell.hidden = true;
+  elements.homeCard.hidden = false;
 }
 
 function stopInputLoop() {
@@ -322,6 +354,8 @@ function leaveRoom() {
 }
 
 elements.createButton.addEventListener('click', createRoom);
+elements.performanceButton.addEventListener('click', startPerformanceTest);
+elements.exitPerformanceButton.addEventListener('click', exitPerformanceTest);
 elements.joinButton.addEventListener('click', joinRoom);
 elements.roomInput.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') joinRoom();
