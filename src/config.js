@@ -1,6 +1,6 @@
 const configuredNetworkUrl = import.meta.env.VITE_NETWORK_URL;
 
-const deployedNetworkUrl = 'wss://star-wars-duel-network.star-wars-duel-arena-7k4m2.workers.dev';
+const deployedNetworkUrl = 'wss://star-wars-duel-network.starwars-duel-arena-7k4m2.workers.dev';
 
 // Local development uses the local network server unless an environment
 // variable is supplied. Production builds always have a public Worker fallback.
