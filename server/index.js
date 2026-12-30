@@ -169,7 +169,12 @@ export default {
 
     const match = url.pathname.match(/^\/room\/([A-HJ-NP-Z2-9]{6})$/);
     if (!match) {
-      return Response.json({ error: 'Use /room/{6-character-code} or /health.' }, { status: 404 });
+      if (url.pathname.startsWith('/room/')) {
+        return Response.json({ error: 'Use /room/{6-character-code} or /health.' }, { status: 404 });
+      }
+
+      // Serve the app shell and any static files not matched before Worker routing.
+      return env.ASSETS.fetch(request);
     }
 
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
