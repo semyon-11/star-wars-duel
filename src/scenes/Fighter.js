@@ -49,8 +49,22 @@ export default class Fighter {
     this.attackTimer = Math.max(0, this.attackTimer - dt);
     this.hitFlash = Math.max(0, this.hitFlash - dt);
     this.container.setPosition(this.x, this.y);
-    this.drawBody();
-    this.drawSaber();
+
+    // The body only changes when facing or hit-flash state changes.
+    const bodyHit = this.hitFlash > 0;
+    if (this.lastBodyFacing !== this.facing || this.lastBodyHit !== bodyHit) {
+      this.drawBody();
+      this.lastBodyFacing = this.facing;
+      this.lastBodyHit = bodyHit;
+    }
+
+    // The saber needs per-frame drawing only while an attack is animating.
+    const saberActive = this.attackTimer > 0;
+    if (saberActive || this.lastSaberFacing !== this.facing || this.saberWasActive) {
+      this.drawSaber();
+      this.lastSaberFacing = this.facing;
+      this.saberWasActive = saberActive;
+    }
   }
 
   drawBody() {
