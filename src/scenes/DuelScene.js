@@ -2,8 +2,9 @@ import Phaser from 'phaser';
 import Fighter from './Fighter.js';
 
 export default class DuelScene extends Phaser.Scene {
-  constructor() {
-    super('DuelScene');
+  constructor(options = {}) {
+    super(options.key || 'DuelScene');
+    this.performanceMode = options.performanceMode === true;
   }
 
   create() {
@@ -15,6 +16,10 @@ export default class DuelScene extends Phaser.Scene {
     this.createControls();
     this.createStatusText();
     this.lastGameOverState = false;
+
+    if (this.performanceMode) {
+      this.createPerformanceMode();
+    }
   }
 
   drawSpace() {
@@ -173,6 +178,118 @@ export default class DuelScene extends Phaser.Scene {
     this.resultText = null;
   }
 
+
+  createPerformanceMode() {
+    this.waitingText.setVisible(false);
+    this.waitingSubtext.setVisible(false);
+
+    this.performanceState = {
+      players: [
+        { x: 300, y: 655, facing: 1, health: 100, attackTimer: 0, hitFlash: 0, jumpRemaining: 0 },
+        { x: 980, y: 655, facing: -1, health: 100, attackTimer: 0, hitFlash: 0 }
+      ],
+      connected: [true, true],
+      started: true,
+      gameOver: false,
+      winner: null
+    };
+
+    this.performanceElapsed = 0;
+    this.performanceSampleElapsed = 0;
+    this.performanceFpsTotal = 0;
+    this.performanceSamples = 0;
+    this.performanceMinFps = Infinity;
+    this.botAttackCooldown = 1.0;
+
+    this.add.rectangle(640, 145, 600, 68, 0x030a15, 0.88)
+      .setDepth(19);
+    this.performanceText = this.add.text(640, 119, 'FPS: измеряем…', {
+      fontFamily: 'Arial, sans-serif',
+      fontSize: '17px',
+      fontStyle: 'bold',
+      color: '#d9efff',
+      stroke: '#07101c',
+      strokeThickness: 4,
+      align: 'center'
+    }).setOrigin(0.5, 0).setDepth(20);
+    this.performanceHint = this.add.text(640, 151, 'A / D — движение   SPACE — прыжок   ЛКМ — атака', {
+      fontFamily: 'Arial, sans-serif',
+      fontSize: '11px',
+      color: '#a9bfd8',
+      stroke: '#07101c',
+      strokeThickness: 3,
+      align: 'center'
+    }).setOrigin(0.5, 0).setDepth(20);
+  }
+
+  updatePerformanceSimulation(time, delta) {
+    const dt = Math.min(Math.max(delta / 1000, 0), 0.05);
+    const [player, bot] = this.performanceState.players;
+    const input = window.duelInput;
+
+    const direction = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    player.x = Phaser.Math.Clamp(player.x + direction * 285 * dt, 32, 1248);
+    if (direction !== 0) {
+      player.facing = direction;
+    } else {
+      player.facing = bot.x >= player.x ? 1 : -1;
+    }
+
+    if (input.jumpPressed && player.jumpRemaining <= 0) {
+      player.jumpRemaining = 0.72;
+    }
+    if (input.attackPressed && player.attackTimer <= 0) {
+      player.attackTimer = 0.28;
+    }
+    input.jumpPressed = false;
+    input.attackPressed = false;
+
+    player.jumpRemaining = Math.max(0, player.jumpRemaining - dt);
+    const jumpProgress = 0.72 - player.jumpRemaining;
+    player.y = 655 - (player.jumpRemaining > 0
+      ? Math.sin((jumpProgress / 0.72) * Math.PI) * 110
+      : 0);
+    player.attackTimer = Math.max(0, player.attackTimer - dt);
+
+    this.performanceElapsed += dt;
+    bot.x = 980 + Math.sin(this.performanceElapsed * 1.15) * 145;
+    bot.facing = player.x >= bot.x ? 1 : -1;
+    const botJumpPhase = (this.performanceElapsed % 3.2) / 3.2;
+    bot.y = 655 - (botJumpPhase < 0.24
+      ? Math.sin((botJumpPhase / 0.24) * Math.PI) * 90
+      : 0);
+
+    this.botAttackCooldown -= dt;
+    if (this.botAttackCooldown <= 0) {
+      bot.attackTimer = 0.28;
+      this.botAttackCooldown = 1.45;
+    } else {
+      bot.attackTimer = Math.max(0, bot.attackTimer - dt);
+    }
+
+    const fps = this.game.loop.actualFps || 0;
+    this.performanceSampleElapsed += dt;
+    if (this.performanceSampleElapsed >= 0.5) {
+      this.performanceSampleElapsed -= 0.5;
+      this.performanceFpsTotal += fps;
+      this.performanceSamples += 1;
+      this.performanceMinFps = Math.min(this.performanceMinFps, fps);
+
+      const averageFps = this.performanceFpsTotal / this.performanceSamples;
+      const minimumFps = Number.isFinite(this.performanceMinFps)
+        ? this.performanceMinFps.toFixed(0)
+        : '—';
+      const quality = fps >= 55 ? 'ПЛАВНО' : fps >= 35 ? 'ЗАМЕТНЫЕ ПРОСАДКИ' : 'СИЛЬНЫЕ ЛАГИ';
+
+      this.performanceText.setText(
+        `FPS: ${fps.toFixed(0)}   |   среднее: ${averageFps.toFixed(0)}   |   минимум: ${minimumFps}   |   ${quality}`
+      );
+      this.performanceHint.setText(
+        `Кадр: ${delta.toFixed(1)} мс   ·   Тест: ${Math.floor(this.performanceElapsed)} с   ·   A/D, SPACE, ЛКМ`
+      );
+    }
+  }
+
   updateHealthBars() {
     const barWidth = 250;
     const barHeight = 13;
@@ -204,8 +321,12 @@ export default class DuelScene extends Phaser.Scene {
     input.right = this.keys.right.isDown;
     if (Phaser.Input.Keyboard.JustDown(this.keys.jump)) input.jumpPressed = true;
 
+    if (this.performanceMode) {
+      this.updatePerformanceSimulation(time, delta);
+    }
+
     const network = window.duelNetwork;
-    const state = network?.state;
+    const state = this.performanceMode ? this.performanceState : network?.state;
     if (!state) return;
 
     if (state.players?.[0]) this.player1.receiveState(state.players[0]);
@@ -223,7 +344,7 @@ export default class DuelScene extends Phaser.Scene {
       this.waitingText.setText(connectedCount === 0 ? 'ПОДКЛЮЧАЕМСЯ…' : 'ОЖИДАЕМ СОПЕРНИКА');
     }
 
-    if (state.gameOver && !this.lastGameOverState) {
+    if (!this.performanceMode && state.gameOver && !this.lastGameOverState) {
       const won = state.winner === network.slot;
       this.resultText = this.add.text(640, 332, won ? 'ПОБЕДА!' : 'ПОРАЖЕНИЕ', {
         fontFamily: 'Arial, sans-serif', fontSize: '48px', fontStyle: 'bold',
