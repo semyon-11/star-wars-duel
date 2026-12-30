@@ -24,8 +24,13 @@ const elements = {
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const INPUT_SEND_INTERVAL_MS = 50;
 const HEARTBEAT_INTERVAL_MS = 25_000;
+const SOCKET_CONNECT_TIMEOUT_MS = 12_000;
+const ROOM_WELCOME_TIMEOUT_MS = 10_000;
 
 let socket = null;
+let connectionTimer = null;
+let welcomeTimer = null;
+let connectionFailureMessage = null;
 let game = null;
 let currentRoomCode = null;
 let localPlayerSlot = null;
@@ -160,6 +165,17 @@ function stopHeartbeat() {
   }
 }
 
+function stopConnectionTimers() {
+  if (connectionTimer !== null) {
+    window.clearTimeout(connectionTimer);
+    connectionTimer = null;
+  }
+  if (welcomeTimer !== null) {
+    window.clearTimeout(welcomeTimer);
+    welcomeTimer = null;
+  }
+}
+
 function startHeartbeat(targetSocket) {
   stopHeartbeat();
 
@@ -219,6 +235,8 @@ function connectToRoom(code) {
   }
 
   stopHeartbeat();
+  stopConnectionTimers();
+  connectionFailureMessage = null;
   if (socket) socket.close();
   stopInputLoop();
   resetInput();
@@ -239,12 +257,33 @@ function connectToRoom(code) {
 
   socket = nextSocket;
 
+  connectionTimer = window.setTimeout(() => {
+    if (socket !== nextSocket || hasEnteredRoom) return;
+    connectionFailureMessage = 'Сервер не ответил за 12 секунд. Проверьте интернет, VPN или блокировку соединения и попробуйте снова.';
+    setHomeStatus(connectionFailureMessage, true);
+    setButtonsDisabled(false);
+    nextSocket.close();
+  }, SOCKET_CONNECT_TIMEOUT_MS);
+
   nextSocket.addEventListener('open', () => {
+    if (socket !== nextSocket) return;
+    if (connectionTimer !== null) {
+      window.clearTimeout(connectionTimer);
+      connectionTimer = null;
+    }
     setHomeStatus('Соединение установлено. Получаем место в комнате…');
+    welcomeTimer = window.setTimeout(() => {
+      if (socket !== nextSocket || hasEnteredRoom) return;
+      connectionFailureMessage = 'Соединение с сервером есть, но комната не ответила. Создайте новую комнату и попробуйте снова.';
+      setHomeStatus(connectionFailureMessage, true);
+      setButtonsDisabled(false);
+      nextSocket.close();
+    }, ROOM_WELCOME_TIMEOUT_MS);
     startHeartbeat(nextSocket);
   });
 
   nextSocket.addEventListener('message', (event) => {
+    if (socket !== nextSocket) return;
     let message;
     try {
       message = JSON.parse(event.data);
@@ -260,6 +299,8 @@ function connectToRoom(code) {
     }
 
     if (message.type === 'welcome') {
+      stopConnectionTimers();
+      connectionFailureMessage = null;
       localPlayerSlot = message.slot;
       window.duelNetwork.slot = message.slot;
       window.duelNetwork.state = message.state;
@@ -280,8 +321,9 @@ function connectToRoom(code) {
 
   nextSocket.addEventListener('error', () => {
     if (socket !== nextSocket) return;
+    stopConnectionTimers();
     if (!hasEnteredRoom) {
-      setHomeStatus('Не удалось подключиться. Проверь адрес сервера и попробуй ещё раз.', true);
+      setHomeStatus(connectionFailureMessage || 'Не удалось подключиться. Проверь адрес сервера и попробуй ещё раз.', true);
       setButtonsDisabled(false);
     }
   });
@@ -289,6 +331,7 @@ function connectToRoom(code) {
   nextSocket.addEventListener('close', (event) => {
     if (socket !== nextSocket) return;
     socket = null;
+    stopConnectionTimers();
     stopHeartbeat();
     stopInputLoop();
     resetInput();
@@ -297,7 +340,8 @@ function connectToRoom(code) {
         ? 'Комната уже заполнена. Попроси друга проверить код.'
         : 'Соединение закрыто. Нажми «Выйти» и подключись снова.', true);
     } else {
-      setHomeStatus('Не удалось подключиться к комнате. Она может быть заполнена; проверь код и доступность сервера.', true);
+      setHomeStatus(connectionFailureMessage || 'Не удалось подключиться к комнате. Она может быть заполнена; проверь код и доступность сервера.', true);
+      connectionFailureMessage = null;
       setButtonsDisabled(false);
     }
   });
@@ -329,6 +373,8 @@ async function copyInvite() {
 }
 
 function leaveRoom() {
+  stopConnectionTimers();
+  connectionFailureMessage = null;
   stopHeartbeat();
   stopInputLoop();
   resetInput();
