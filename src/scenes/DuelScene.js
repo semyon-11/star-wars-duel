@@ -8,7 +8,43 @@ export default class DuelScene extends Phaser.Scene {
     this.localMode = options.localMode === true;
   }
 
+  preload() {
+    const assets = `${import.meta.env.BASE_URL}assets/characters/player1/`;
+    this.load.image('player1-idle', `${assets}character.png`);
+    this.load.spritesheet('player1-walk-sheet', `${assets}walk.png`, {
+      frameWidth: 64,
+      frameHeight: 64
+    });
+    this.load.spritesheet('player1-jump-sheet', `${assets}jump.png`, {
+      frameWidth: 64,
+      frameHeight: 64
+    });
+    this.load.spritesheet('player1-attack-sheet', `${assets}attack.png`, {
+      frameWidth: 64,
+      frameHeight: 64
+    });
+  }
+
+  createCharacterAnimations() {
+    const animations = [
+      { key: 'player1-walk', texture: 'player1-walk-sheet', frameRate: 12, repeat: -1 },
+      { key: 'player1-jump', texture: 'player1-jump-sheet', frameRate: 12, repeat: 0 },
+      { key: 'player1-attack', texture: 'player1-attack-sheet', frameRate: 22, repeat: 0 }
+    ];
+
+    for (const animation of animations) {
+      if (this.anims.exists(animation.key)) continue;
+      this.anims.create({
+        key: animation.key,
+        frames: this.anims.generateFrameNumbers(animation.texture, { start: 0, end: 5 }),
+        frameRate: animation.frameRate,
+        repeat: animation.repeat
+      });
+    }
+  }
+
   create() {
+    this.createCharacterAnimations();
     this.drawSpace();
     this.drawDeathStar();
     this.createPlatforms();
@@ -181,7 +217,7 @@ export default class DuelScene extends Phaser.Scene {
 
   createFighters() {
     this.player1 = new Fighter(this, 300, 655, {
-      name: 'PLAYER 1', color: 0x37aaff, facing: 1
+      name: 'PLAYER 1', color: 0x37aaff, facing: 1, character: 'player1'
     });
     this.player2 = new Fighter(this, 980, 655, {
       name: 'PLAYER 2', color: 0xff424f, facing: -1

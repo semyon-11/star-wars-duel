@@ -19,11 +19,24 @@ export default class Fighter {
     this.hasReceivedState = false;
 
     this.container = scene.add.container(x, floorY);
-    this.bodyGraphics = scene.add.graphics();
-    this.saberGraphics = scene.add.graphics();
-    this.container.add([this.bodyGraphics, this.saberGraphics]);
-    this.drawBody();
-    this.drawSaber();
+    this.sprite = null;
+    this.currentAnimation = null;
+    this.isMoving = false;
+    this.isAirborne = false;
+    this.lastSpriteHit = false;
+
+    if (options.character === 'player1') {
+      this.sprite = scene.add.sprite(0, 0, 'player1-idle')
+        .setOrigin(0.5, 1)
+        .setScale(1.25);
+      this.container.add(this.sprite);
+    } else {
+      this.bodyGraphics = scene.add.graphics();
+      this.saberGraphics = scene.add.graphics();
+      this.container.add([this.bodyGraphics, this.saberGraphics]);
+      this.drawBody();
+      this.drawSaber();
+    }
   }
 
   receiveState(state) {
@@ -39,6 +52,10 @@ export default class Fighter {
       this.y = this.targetY;
       this.hasReceivedState = true;
     }
+
+    this.isMoving = Math.abs(this.targetX - this.x) > 1.25;
+    const groundLevels = [655, 565, 505, 458];
+    this.isAirborne = !groundLevels.some((level) => Math.abs(this.targetY - level) < 0.75);
   }
 
   render(delta) {
@@ -49,6 +66,35 @@ export default class Fighter {
     this.attackTimer = Math.max(0, this.attackTimer - dt);
     this.hitFlash = Math.max(0, this.hitFlash - dt);
     this.container.setPosition(this.x, this.y);
+
+    if (this.sprite) {
+      const nextAnimation = this.attackTimer > 0
+        ? 'attack'
+        : this.isAirborne
+          ? 'jump'
+          : this.isMoving
+            ? 'walk'
+            : 'idle';
+
+      if (nextAnimation !== this.currentAnimation) {
+        this.currentAnimation = nextAnimation;
+        if (nextAnimation === 'idle') {
+          this.sprite.anims.stop();
+          this.sprite.setTexture('player1-idle');
+        } else {
+          this.sprite.play(`player1-${nextAnimation}`);
+        }
+      }
+
+      this.sprite.setFlipX(this.facing < 0);
+      const isHit = this.hitFlash > 0;
+      if (isHit !== this.lastSpriteHit) {
+        if (isHit) this.sprite.setTint(0xffc7c7);
+        else this.sprite.clearTint();
+        this.lastSpriteHit = isHit;
+      }
+      return;
+    }
 
     // The body only changes when facing or hit-flash state changes.
     const bodyHit = this.hitFlash > 0;

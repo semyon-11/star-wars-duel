@@ -154,9 +154,9 @@ function startGame({ performanceMode = false, localMode = false } = {}) {
     },
     scene: performanceMode ? [PerformanceScene] : localMode ? [LocalDuelScene] : [DuelScene],
     render: {
-      antialias: true,
-      pixelArt: false,
-      roundPixels: false,
+      antialias: false,
+      pixelArt: true,
+      roundPixels: true,
       powerPreference: 'high-performance'
     }
   };
