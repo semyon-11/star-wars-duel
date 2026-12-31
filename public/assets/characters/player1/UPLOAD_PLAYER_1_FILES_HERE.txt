@@ -1,0 +1,1 @@
+Upload Player 1's original SpriteAI Phaser export files into this folder. Keep the PNG atlas and every JSON file together.
