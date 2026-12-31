@@ -14,7 +14,6 @@ export default class DuelScene extends Phaser.Scene {
     this.createHud();
     this.createFighters();
     this.createControls();
-    this.createStatusText();
     this.lastGameOverState = false;
 
     if (this.performanceMode) {
@@ -123,27 +122,8 @@ export default class DuelScene extends Phaser.Scene {
   }
 
   createHud() {
-    this.add.text(28, 22, 'PLAYER 1 · BLUE', {
-      fontFamily: 'Arial, sans-serif', fontSize: '15px', fontStyle: 'bold', color: '#b7e5ff', letterSpacing: 2
-    });
-    this.add.text(28, 44, 'СИНИЙ МЕЧ', {
-      fontFamily: 'Arial, sans-serif', fontSize: '10px', color: '#849bb6', letterSpacing: 2
-    });
-    this.add.text(1000, 22, 'PLAYER 2 · RED', {
-      fontFamily: 'Arial, sans-serif', fontSize: '15px', fontStyle: 'bold', color: '#ffb2b2', letterSpacing: 2
-    });
-    this.add.text(1000, 44, 'КРАСНЫЙ МЕЧ', {
-      fontFamily: 'Arial, sans-serif', fontSize: '10px', color: '#a98b9b', letterSpacing: 2
-    });
-
     this.p1Bar = this.add.graphics();
     this.p2Bar = this.add.graphics();
-    this.add.text(28, 77, 'A / D  ДВИЖЕНИЕ     SPACE  ПРЫЖОК     ЛКМ  АТАКА', {
-      fontFamily: 'Arial, sans-serif', fontSize: '11px', color: '#b6c4d6', letterSpacing: 1
-    });
-    this.add.text(1000, 77, 'A / D  ·  SPACE  ·  ЛКМ', {
-      fontFamily: 'Arial, sans-serif', fontSize: '11px', color: '#b6c4d6', letterSpacing: 1
-    });
   }
 
   createFighters() {
@@ -168,23 +148,8 @@ export default class DuelScene extends Phaser.Scene {
     });
   }
 
-  createStatusText() {
-    this.waitingText = this.add.text(640, 330, 'ОЖИДАЕМ СОПЕРНИКА', {
-      fontFamily: 'Arial, sans-serif', fontSize: '28px', fontStyle: 'bold', color: '#ffffff',
-      stroke: '#07101c', strokeThickness: 7, align: 'center'
-    }).setOrigin(0.5).setDepth(10);
-    this.waitingSubtext = this.add.text(640, 370, 'ПОДЕЛИСЬ КОДОМ КОМНАТЫ С ДРУГОМ', {
-      fontFamily: 'Arial, sans-serif', fontSize: '12px', color: '#b9c9dd', letterSpacing: 2,
-      stroke: '#07101c', strokeThickness: 4, align: 'center'
-    }).setOrigin(0.5).setDepth(10);
-    this.resultText = null;
-  }
-
 
   createPerformanceMode() {
-    this.waitingText.setVisible(false);
-    this.waitingSubtext.setVisible(false);
-
     this.performanceState = {
       players: [
         { x: 300, y: 655, vy: 0, grounded: true, facing: 1, health: 100, attackTimer: 0, hitFlash: 0 },
@@ -197,31 +162,8 @@ export default class DuelScene extends Phaser.Scene {
     };
 
     this.performanceElapsed = 0;
-    this.performanceSampleElapsed = 0;
-    this.performanceFpsTotal = 0;
-    this.performanceSamples = 0;
-    this.performanceMinFps = Infinity;
     this.botAttackCooldown = 1.0;
 
-    this.add.rectangle(640, 145, 600, 68, 0x030a15, 0.88)
-      .setDepth(19);
-    this.performanceText = this.add.text(640, 119, 'FPS: измеряем…', {
-      fontFamily: 'Arial, sans-serif',
-      fontSize: '17px',
-      fontStyle: 'bold',
-      color: '#d9efff',
-      stroke: '#07101c',
-      strokeThickness: 4,
-      align: 'center'
-    }).setOrigin(0.5, 0).setDepth(20);
-    this.performanceHint = this.add.text(640, 151, 'A / D — движение   SPACE — прыжок   ЛКМ — атака', {
-      fontFamily: 'Arial, sans-serif',
-      fontSize: '11px',
-      color: '#a9bfd8',
-      stroke: '#07101c',
-      strokeThickness: 3,
-      align: 'center'
-    }).setOrigin(0.5, 0).setDepth(20);
   }
 
   updatePerformanceCharacterPhysics(character, dt) {
@@ -297,27 +239,6 @@ export default class DuelScene extends Phaser.Scene {
       bot.attackTimer = Math.max(0, bot.attackTimer - dt);
     }
 
-    const fps = this.game.loop.actualFps || 0;
-    this.performanceSampleElapsed += dt;
-    if (this.performanceSampleElapsed >= 0.5) {
-      this.performanceSampleElapsed -= 0.5;
-      this.performanceFpsTotal += fps;
-      this.performanceSamples += 1;
-      this.performanceMinFps = Math.min(this.performanceMinFps, fps);
-
-      const averageFps = this.performanceFpsTotal / this.performanceSamples;
-      const minimumFps = Number.isFinite(this.performanceMinFps)
-        ? this.performanceMinFps.toFixed(0)
-        : '—';
-      const quality = fps >= 55 ? 'ПЛАВНО' : fps >= 35 ? 'ЗАМЕТНЫЕ ПРОСАДКИ' : 'СИЛЬНЫЕ ЛАГИ';
-
-      this.performanceText.setText(
-        `FPS: ${fps.toFixed(0)}   |   среднее: ${averageFps.toFixed(0)}   |   минимум: ${minimumFps}   |   ${quality}`
-      );
-      this.performanceHint.setText(
-        `Кадр: ${delta.toFixed(1)} мс   ·   Тест: ${Math.floor(this.performanceElapsed)} с   ·   A/D, SPACE, ЛКМ`
-      );
-    }
   }
 
   updateHealthBars() {
@@ -365,28 +286,6 @@ export default class DuelScene extends Phaser.Scene {
     this.player2.render(delta);
     this.updateHealthBars();
 
-    if (!this.performanceMode) {
-      const connectedCount = state.connected.filter(Boolean).length;
-      const waiting = !state.started && !state.gameOver;
-      this.waitingText.setVisible(waiting);
-      this.waitingSubtext.setVisible(waiting);
-
-      if (waiting) {
-        this.waitingText.setText(connectedCount === 0 ? 'ПОДКЛЮЧАЕМСЯ…' : 'ОЖИДАЕМ СОПЕРНИКА');
-      }
-    }
-
-    if (!this.performanceMode && state.gameOver && !this.lastGameOverState) {
-      const won = state.winner === network.slot;
-      this.resultText = this.add.text(640, 332, won ? 'ПОБЕДА!' : 'ПОРАЖЕНИЕ', {
-        fontFamily: 'Arial, sans-serif', fontSize: '48px', fontStyle: 'bold',
-        color: won ? '#a9dcff' : '#ffb2b2', stroke: '#07101c', strokeThickness: 9, align: 'center'
-      }).setOrigin(0.5).setDepth(12);
-      this.add.text(640, 383, 'ЗАКРОЙ КОМНАТУ, ЧТОБЫ ЗАВЕРШИТЬ МАТЧ', {
-        fontFamily: 'Arial, sans-serif', fontSize: '12px', color: '#d3deec',
-        stroke: '#07101c', strokeThickness: 5, align: 'center', letterSpacing: 1
-      }).setOrigin(0.5).setDepth(12);
-    }
     this.lastGameOverState = state.gameOver;
   }
 }
