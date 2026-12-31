@@ -583,11 +583,8 @@ export default class DuelScene extends Phaser.Scene {
 
     if (!state) return;
 
-    if (
-      !this.performanceMode
-      && state.gameOver
-      && Phaser.Input.Keyboard.JustDown(this.keys.rematch)
-    ) {
+    const rematchPressed = Phaser.Input.Keyboard.JustDown(this.keys.rematch);
+    if (!this.performanceMode && state.gameOver && rematchPressed) {
       if (this.localMode) {
         this.resetLocalRound();
       } else {
