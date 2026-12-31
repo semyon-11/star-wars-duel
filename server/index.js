@@ -60,8 +60,6 @@ function updatePlayer(player, opponent, dt) {
 
   if (direction !== 0) {
     player.facing = Math.sign(direction);
-  } else {
-    player.facing = opponent.x >= player.x ? 1 : -1;
   }
 
   if (player.input.jumpPressed && player.onGround) {
@@ -152,6 +150,9 @@ function makePublicState(state) {
     players: state.players.map((player) => ({
       x: player.x,
       y: player.y,
+      vx: player.vx + player.knockbackX,
+      vy: player.vy,
+      onGround: player.onGround,
       facing: player.facing,
       health: player.health,
       attackTimer: player.attackTimer,
