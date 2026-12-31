@@ -108,7 +108,7 @@ button:disabled { opacity: .48; cursor: wait; }
   transition: border-color .16s ease, box-shadow .16s ease;
 }
 .join-row input:focus { border-color: #86caff; box-shadow: 0 0 0 3px rgba(91, 174, 255, .12); }
-.join-button { flex: 0 0 106px; }
+.menu-button-join { flex: 0 0 106px; }
 .menu-button-test {
   min-height: 43px;
   border-color: rgba(132, 182, 220, .17);
