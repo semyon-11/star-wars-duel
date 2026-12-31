@@ -6,6 +6,9 @@ import './style.css';
 const elements = {
   app: document.querySelector('#app'),
   homeCard: document.querySelector('#home-card'),
+  onlineCard: document.querySelector('#online-card'),
+  onlineButton: document.querySelector('#online-mode'),
+  localButton: document.querySelector('#local-mode'),
   roomCard: document.querySelector('#room-card'),
   performanceButton: document.querySelector('#performance-mode'),
   gameShell: document.querySelector('#game-shell'),
@@ -80,6 +83,7 @@ function setButtonsDisabled(disabled) {
 function showRoomInterface(code) {
   elements.app.classList.add('in-game');
   elements.homeCard.hidden = true;
+  elements.onlineCard.hidden = true;
   elements.roomCard.hidden = false;
   elements.leaveButton.hidden = false;
   elements.gameShell.hidden = true;
@@ -127,7 +131,13 @@ class PerformanceScene extends DuelScene {
   }
 }
 
-function startGame({ performanceMode = false } = {}) {
+class LocalDuelScene extends DuelScene {
+  constructor() {
+    super({ key: 'LocalDuelScene', localMode: true });
+  }
+}
+
+function startGame({ performanceMode = false, localMode = false } = {}) {
   if (game) return;
 
   const config = {
@@ -142,7 +152,7 @@ function startGame({ performanceMode = false } = {}) {
       width: 1280,
       height: 720
     },
-    scene: performanceMode ? [PerformanceScene] : [DuelScene],
+    scene: performanceMode ? [PerformanceScene] : localMode ? [LocalDuelScene] : [DuelScene],
     render: {
       antialias: true,
       pixelArt: false,
@@ -160,10 +170,36 @@ function startPerformanceTest() {
   elements.app.classList.add('in-game');
   resetInput();
   elements.homeCard.hidden = true;
+  elements.onlineCard.hidden = true;
   elements.roomCard.hidden = true;
   elements.leaveButton.hidden = true;
   elements.gameShell.hidden = false;
   startGame({ performanceMode: true });
+}
+
+function startLocalGame() {
+  if (game) return;
+
+  elements.app.classList.add('in-game');
+  resetInput();
+  elements.homeCard.hidden = true;
+  elements.onlineCard.hidden = true;
+  elements.roomCard.hidden = true;
+  elements.leaveButton.hidden = true;
+  elements.gameShell.hidden = false;
+  startGame({ localMode: true });
+}
+
+function openOnlineMenu() {
+  elements.homeCard.hidden = true;
+  elements.onlineCard.hidden = false;
+  setHomeStatus('');
+}
+
+function returnToMainMenu() {
+  elements.onlineCard.hidden = true;
+  elements.homeCard.hidden = false;
+  setHomeStatus('');
 }
 
 function updateFullscreenButton() {
@@ -509,6 +545,7 @@ function leaveRoom(homeMessage = '') {
   window.duelNetwork = { slot: null, state: null };
 
   elements.roomCard.hidden = true;
+  elements.onlineCard.hidden = true;
   elements.gameShell.hidden = true;
   elements.leaveButton.hidden = false;
   elements.app.classList.remove('in-game');
@@ -544,9 +581,12 @@ function leaveRoom(homeMessage = '') {
   }
 }
 
+elements.onlineButton.addEventListener('click', openOnlineMenu);
+elements.localButton.addEventListener('click', startLocalGame);
 elements.createButton.addEventListener('click', createRoom);
 elements.performanceButton.addEventListener('click', startPerformanceTest);
 elements.joinButton.addEventListener('click', joinRoom);
+window.addEventListener('duel:exit-local', () => leaveRoom());
 elements.roomInput.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') joinRoom();
 });
@@ -557,8 +597,13 @@ elements.copyButton.addEventListener('click', copyInvite);
 elements.leaveButton.addEventListener('click', (event) => {
   event.preventDefault();
 
-  if (hasEnteredRoom || currentRoomCode || localPlayerSlot !== null || !elements.roomCard.hidden) {
+  if (hasEnteredRoom || currentRoomCode || localPlayerSlot !== null || !elements.roomCard.hidden || game) {
     leaveRoom();
+    return;
+  }
+
+  if (!elements.onlineCard.hidden) {
+    returnToMainMenu();
     return;
   }
 
@@ -571,5 +616,6 @@ updateFullscreenButton();
 const inviteCode = new URLSearchParams(window.location.search).get('room');
 if (inviteCode && /^[A-HJ-NP-Z2-9]{6}$/i.test(inviteCode)) {
   elements.roomInput.value = inviteCode.toUpperCase();
+  openOnlineMenu();
   setHomeStatus('Друг отправил тебе приглашение. Нажми «Войти».');
 }
