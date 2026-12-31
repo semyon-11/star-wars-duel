@@ -23,13 +23,16 @@ const elements = {
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const INPUT_SEND_INTERVAL_MS = 50;
 const HEARTBEAT_INTERVAL_MS = 25_000;
-const SOCKET_CONNECT_TIMEOUT_MS = 12_000;
+const SOCKET_CONNECT_TIMEOUT_MS = 15_000;
 const ROOM_WELCOME_TIMEOUT_MS = 10_000;
+const MAX_CONNECTION_ATTEMPTS = 3;
+const RETRY_BASE_DELAY_MS = 900;
+const RETRY_JITTER_MS = 500;
 
 let socket = null;
 let connectionTimer = null;
 let welcomeTimer = null;
-let connectionFailureMessage = null;
+let retryTimer = null;
 let game = null;
 let currentRoomCode = null;
 let localPlayerSlot = null;
@@ -222,6 +225,10 @@ function stopConnectionTimers() {
     window.clearTimeout(welcomeTimer);
     welcomeTimer = null;
   }
+  if (retryTimer !== null) {
+    window.clearTimeout(retryTimer);
+    retryTimer = null;
+  }
 }
 
 function startHeartbeat(targetSocket) {
@@ -276,7 +283,40 @@ function resetInput() {
 
 window.addEventListener('blur', resetInput);
 
-function connectToRoom(code) {
+function handleConnectionFailure(targetSocket, code, attempt, message) {
+  if (socket !== targetSocket || hasEnteredRoom) return;
+
+  stopConnectionTimers();
+  stopHeartbeat();
+  stopInputLoop();
+  resetInput();
+  socket = null;
+
+  if (targetSocket.readyState === WebSocket.CONNECTING || targetSocket.readyState === WebSocket.OPEN) {
+    try {
+      targetSocket.close();
+    } catch {
+      // The socket may already be closing.
+    }
+  }
+
+  if (attempt < MAX_CONNECTION_ATTEMPTS) {
+    const delay = Math.round(
+      RETRY_BASE_DELAY_MS * (2 ** (attempt - 1)) + Math.random() * RETRY_JITTER_MS
+    );
+    setHomeStatus(`${message} Повторная попытка ${attempt + 1} из ${MAX_CONNECTION_ATTEMPTS}…`);
+    retryTimer = window.setTimeout(() => {
+      retryTimer = null;
+      connectToRoom(code, attempt + 1);
+    }, delay);
+    return;
+  }
+
+  setHomeStatus(`${message} Не удалось подключиться после ${MAX_CONNECTION_ATTEMPTS} попыток.`, true);
+  setButtonsDisabled(false);
+}
+
+function connectToRoom(code, attempt = 1) {
   if (!NETWORK_URL) {
     setHomeStatus('Сначала нужно указать адрес опубликованного Cloudflare Worker в переменной VITE_NETWORK_URL.', true);
     return;
@@ -284,33 +324,43 @@ function connectToRoom(code) {
 
   stopHeartbeat();
   stopConnectionTimers();
-  connectionFailureMessage = null;
-  if (socket) socket.close();
+  if (socket) {
+    const previousSocket = socket;
+    socket = null;
+    previousSocket.close();
+  }
   stopInputLoop();
   resetInput();
   localPlayerSlot = null;
   currentRoomCode = code;
   hasEnteredRoom = false;
   setButtonsDisabled(true);
-  setHomeStatus('Подключаемся к комнате…');
+  setHomeStatus(attempt === 1
+    ? 'Подключаемся к комнате…'
+    : `Повторная попытка подключения ${attempt} из ${MAX_CONNECTION_ATTEMPTS}…`);
 
   let nextSocket;
   try {
     nextSocket = new WebSocket(`${NETWORK_URL}/room/${encodeURIComponent(code)}`);
   } catch {
-    setHomeStatus('Не удалось создать соединение. Проверь адрес сетевого сервера.', true);
-    setButtonsDisabled(false);
+    if (attempt < MAX_CONNECTION_ATTEMPTS) {
+      const delay = Math.round(RETRY_BASE_DELAY_MS * (2 ** (attempt - 1)) + Math.random() * RETRY_JITTER_MS);
+      setHomeStatus(`Не удалось создать соединение. Повторная попытка ${attempt + 1} из ${MAX_CONNECTION_ATTEMPTS}…`, true);
+      retryTimer = window.setTimeout(() => {
+        retryTimer = null;
+        connectToRoom(code, attempt + 1);
+      }, delay);
+    } else {
+      setHomeStatus('Не удалось создать соединение после нескольких попыток.', true);
+      setButtonsDisabled(false);
+    }
     return;
   }
 
   socket = nextSocket;
 
   connectionTimer = window.setTimeout(() => {
-    if (socket !== nextSocket || hasEnteredRoom) return;
-    connectionFailureMessage = 'Сервер не ответил за 12 секунд. Проверьте интернет, VPN или блокировку соединения и попробуйте снова.';
-    setHomeStatus(connectionFailureMessage, true);
-    setButtonsDisabled(false);
-    nextSocket.close();
+    handleConnectionFailure(nextSocket, code, attempt, 'Сервер не ответил за 15 секунд.');
   }, SOCKET_CONNECT_TIMEOUT_MS);
 
   nextSocket.addEventListener('open', () => {
@@ -321,11 +371,7 @@ function connectToRoom(code) {
     }
     setHomeStatus('Соединение установлено. Получаем место в комнате…');
     welcomeTimer = window.setTimeout(() => {
-      if (socket !== nextSocket || hasEnteredRoom) return;
-      connectionFailureMessage = 'Соединение с сервером есть, но комната не ответила. Создайте новую комнату и попробуйте снова.';
-      setHomeStatus(connectionFailureMessage, true);
-      setButtonsDisabled(false);
-      nextSocket.close();
+      handleConnectionFailure(nextSocket, code, attempt, 'Сервер не прислал ответ комнаты за 10 секунд.');
     }, ROOM_WELCOME_TIMEOUT_MS);
     startHeartbeat(nextSocket);
   });
@@ -342,13 +388,16 @@ function connectToRoom(code) {
     if (message.type === 'pong') return;
 
     if (message.type === 'error') {
-      setRoomStatus(message.message || 'Ошибка комнаты.', true);
+      if (hasEnteredRoom) {
+        setRoomStatus(message.message || 'Ошибка комнаты.', true);
+      } else {
+        handleConnectionFailure(nextSocket, code, attempt, message.message || 'Сервер отклонил подключение.');
+      }
       return;
     }
 
     if (message.type === 'welcome') {
       stopConnectionTimers();
-      connectionFailureMessage = null;
       localPlayerSlot = message.slot;
       window.duelNetwork.slot = message.slot;
       window.duelNetwork.state = message.state;
@@ -367,30 +416,28 @@ function connectToRoom(code) {
   });
 
   nextSocket.addEventListener('error', () => {
-    if (socket !== nextSocket) return;
-    stopConnectionTimers();
-    if (!hasEnteredRoom) {
-      setHomeStatus(connectionFailureMessage || 'Не удалось подключиться. Проверь адрес сервера и попробуй ещё раз.', true);
-      setButtonsDisabled(false);
-    }
+    if (socket !== nextSocket || hasEnteredRoom) return;
+    handleConnectionFailure(nextSocket, code, attempt, 'Соединение с сервером было прервано.');
   });
 
   nextSocket.addEventListener('close', (event) => {
     if (socket !== nextSocket) return;
+    if (!hasEnteredRoom) {
+      const detail = event.code === 1006
+        ? 'Соединение было сброшено до входа в комнату (код 1006).'
+        : `Соединение закрыто до входа в комнату (код ${event.code}).`;
+      handleConnectionFailure(nextSocket, code, attempt, detail);
+      return;
+    }
+
     socket = null;
     stopConnectionTimers();
     stopHeartbeat();
     stopInputLoop();
     resetInput();
-    if (hasEnteredRoom) {
-      setRoomStatus(event.code === 4409
-        ? 'Комната уже заполнена. Попроси друга проверить код.'
-        : 'Соединение закрыто. Нажми «Выйти» и подключись снова.', true);
-    } else {
-      setHomeStatus(connectionFailureMessage || 'Не удалось подключиться к комнате. Она может быть заполнена; проверь код и доступность сервера.', true);
-      connectionFailureMessage = null;
-      setButtonsDisabled(false);
-    }
+    setRoomStatus(event.code === 4409
+      ? 'Комната уже заполнена. Попроси друга проверить код.'
+      : 'Соединение закрыто. Нажми «Выйти» и подключись снова.', true);
   });
 }
 
