@@ -42,6 +42,7 @@ function createGameState() {
     started: false,
     gameOver: false,
     winner: null,
+    scores: [0, 0],
     lastTick: Date.now()
   };
 }
@@ -138,9 +139,11 @@ function advanceGame(state, dt) {
   if (state.players[0].health <= 0) {
     state.gameOver = true;
     state.winner = 1;
+    state.scores[1] += 1;
   } else if (state.players[1].health <= 0) {
     state.gameOver = true;
     state.winner = 0;
+    state.scores[0] += 1;
   }
 }
 
@@ -157,7 +160,8 @@ function makePublicState(state) {
     connected: [...state.connected],
     started: state.started,
     gameOver: state.gameOver,
-    winner: state.winner
+    winner: state.winner,
+    scores: [...state.scores]
   };
 }
 
@@ -267,6 +271,21 @@ export class GameRoom extends DurableObject {
       } catch {
         // The socket may close while replying to a heartbeat.
       }
+      return;
+    }
+
+    if (packet.type === 'rematch') {
+      if (!this.gameState.gameOver || !this.gameState.connected.every(Boolean)) return;
+
+      this.gameState.players = [
+        createPlayer(300, 1),
+        createPlayer(980, -1)
+      ];
+      this.gameState.started = true;
+      this.gameState.gameOver = false;
+      this.gameState.winner = null;
+      this.gameState.lastTick = now;
+      this.broadcastState();
       return;
     }
 
