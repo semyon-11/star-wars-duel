@@ -207,6 +207,11 @@ export class GameRoom extends DurableObject {
         break;
       }
     }
+
+    // Older rooms may have snapshots created before match scores were added.
+    if (!Array.isArray(this.gameState.scores)) {
+      this.gameState.scores = [0, 0];
+    }
   }
 
   async fetch(request) {
