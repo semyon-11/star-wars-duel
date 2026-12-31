@@ -28,7 +28,7 @@ export default class Fighter {
     if (options.character === 'player1') {
       this.sprite = scene.add.sprite(0, 0, 'player1-idle')
         .setOrigin(0.5, 1)
-        .setScale(1.25);
+        .setScale(1.8);
       this.container.add(this.sprite);
     } else {
       this.bodyGraphics = scene.add.graphics();
@@ -41,9 +41,12 @@ export default class Fighter {
 
   receiveState(state) {
     if (!state) return;
+    const previousTargetX = this.targetX;
     this.targetX = state.x;
     this.targetY = state.y;
-    this.facing = state.facing || this.facing;
+    if (state.facing === -1 || state.facing === 1) {
+      this.facing = state.facing;
+    }
     this.health = state.health;
     this.attackTimer = state.attackTimer;
     this.hitFlash = state.hitFlash;
@@ -53,9 +56,19 @@ export default class Fighter {
       this.hasReceivedState = true;
     }
 
-    this.isMoving = Math.abs(this.targetX - this.x) > 1.25;
-    const groundLevels = [655, 565, 505, 458];
-    this.isAirborne = !groundLevels.some((level) => Math.abs(this.targetY - level) < 0.75);
+    const horizontalVelocity = Number.isFinite(state.vx)
+      ? state.vx
+      : this.targetX - previousTargetX;
+    this.isMoving = Math.abs(horizontalVelocity) > 18;
+
+    if (typeof state.onGround === 'boolean') {
+      this.isAirborne = !state.onGround;
+    } else if (typeof state.grounded === 'boolean') {
+      this.isAirborne = !state.grounded;
+    } else {
+      const groundLevels = [655, 565, 505, 458];
+      this.isAirborne = !groundLevels.some((level) => Math.abs(this.targetY - level) < 0.75);
+    }
   }
 
   render(delta) {
