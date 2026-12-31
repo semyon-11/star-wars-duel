@@ -166,14 +166,14 @@ export default class DuelScene extends Phaser.Scene {
       fontStyle: 'bold',
       color: '#ffffff',
       align: 'center'
-    }).setOrigin(0.5).setDepth(40);
+    }).setOrigin(0.5).setDepth(40).setVisible(false);
 
     this.resultHint = this.add.text(640, 385, 'Нажми R, чтобы начать новый бой', {
       fontFamily: 'Arial, sans-serif',
       fontSize: '18px',
       color: '#b9d8f0',
       align: 'center'
-    }).setOrigin(0.5).setDepth(40);
+    }).setOrigin(0.5).setDepth(40).setVisible(false);
 
     this.lastMatchScore = null;
     this.lastResultWinner = null;
