@@ -9,6 +9,7 @@ export default class DuelScene extends Phaser.Scene {
   }
 
   preload() {
+    this.load.image('arena-background', `${import.meta.env.BASE_URL}assets/backgrounds/arena.jpg`);
     const assets = `${import.meta.env.BASE_URL}assets/characters/player1/`;
     this.load.image('player1-idle', `${assets}character.png`);
     this.load.spritesheet('player1-walk-sheet', `${assets}walk.png`, {
@@ -28,7 +29,7 @@ export default class DuelScene extends Phaser.Scene {
   createCharacterAnimations() {
     const animations = [
       { key: 'player1-walk', texture: 'player1-walk-sheet', frameRate: 12, repeat: -1 },
-      { key: 'player1-jump', texture: 'player1-jump-sheet', frameRate: 12, repeat: 0 },
+      { key: 'player1-jump', texture: 'player1-jump-sheet', frameRate: 8, repeat: 0 },
       { key: 'player1-attack', texture: 'player1-attack-sheet', frameRate: 22, repeat: 0 }
     ];
 
@@ -45,8 +46,7 @@ export default class DuelScene extends Phaser.Scene {
 
   create() {
     this.createCharacterAnimations();
-    this.drawSpace();
-    this.drawDeathStar();
+    this.createArenaBackground();
     this.createPlatforms();
     this.createHud();
     this.createFighters();
@@ -60,6 +60,12 @@ export default class DuelScene extends Phaser.Scene {
     if (this.localMode) {
       this.createLocalMode();
     }
+  }
+
+  createArenaBackground() {
+    this.add.image(640, 360, 'arena-background')
+      .setDisplaySize(1280, 720)
+      .setDepth(-100);
   }
 
   drawSpace() {
@@ -329,8 +335,6 @@ export default class DuelScene extends Phaser.Scene {
 
     if (direction !== 0) {
       player.facing = Math.sign(direction);
-    } else {
-      player.facing = opponent.x >= player.x ? 1 : -1;
     }
 
     if (player.input.jumpPressed && player.onGround) {
@@ -425,7 +429,7 @@ export default class DuelScene extends Phaser.Scene {
   createPerformanceMode() {
     this.performanceState = {
       players: [
-        { x: 300, y: 655, vy: 0, grounded: true, facing: 1, health: 100, attackTimer: 0, hitFlash: 0 },
+        { x: 300, y: 655, vx: 0, vy: 0, grounded: true, facing: 1, health: 100, attackTimer: 0, hitFlash: 0 },
         { x: 980, y: 655, facing: -1, health: 100, attackTimer: 0, hitFlash: 0 }
       ],
       connected: [true, true],
@@ -486,11 +490,10 @@ export default class DuelScene extends Phaser.Scene {
     const input = window.duelInput;
 
     const direction = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    player.x = Phaser.Math.Clamp(player.x + direction * 285 * dt, 32, 1248);
+    player.vx = direction * 285;
+    player.x = Phaser.Math.Clamp(player.x + player.vx * dt, 32, 1248);
     if (direction !== 0) {
       player.facing = direction;
-    } else {
-      player.facing = bot.x >= player.x ? 1 : -1;
     }
 
     if (input.jumpPressed && player.grounded) {
