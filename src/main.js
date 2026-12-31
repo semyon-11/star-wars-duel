@@ -90,10 +90,21 @@ function showRoomInterface(code) {
   history.replaceState(null, '', inviteUrl);
 }
 
-function updateRoomStatus(state) {
-  if (!state || localPlayerSlot === null) return;
+function isValidRoomState(state) {
+  return Boolean(
+    state
+    && Array.isArray(state.players)
+    && state.players.length === 2
+    && Array.isArray(state.connected)
+    && state.connected.length === 2
+    && typeof state.started === 'boolean'
+  );
+}
 
-  const matchStarted = state.started && state.connected.every(Boolean);
+function updateRoomStatus(state) {
+  if (!isValidRoomState(state) || localPlayerSlot === null) return;
+
+  const matchStarted = state.started === true && state.connected.every(Boolean);
   elements.roomCard.hidden = matchStarted;
   elements.leaveButton.hidden = matchStarted;
   elements.gameShell.hidden = !matchStarted;
@@ -397,6 +408,11 @@ function connectToRoom(code, attempt = 1) {
     }
 
     if (message.type === 'welcome') {
+      if ((message.slot !== 0 && message.slot !== 1) || !isValidRoomState(message.state)) {
+        handleConnectionFailure(nextSocket, code, attempt, 'Сервер прислал некорректный ответ комнаты.');
+        return;
+      }
+
       stopConnectionTimers();
       localPlayerSlot = message.slot;
       window.duelNetwork.slot = message.slot;
@@ -410,6 +426,7 @@ function connectToRoom(code, attempt = 1) {
     }
 
     if (message.type === 'state') {
+      if (!isValidRoomState(message.state)) return;
       window.duelNetwork.state = message.state;
       if (hasEnteredRoom) updateRoomStatus(message.state);
     }
@@ -468,7 +485,6 @@ async function copyInvite() {
 function leaveRoom() {
   exitGameFullscreen();
   stopConnectionTimers();
-  connectionFailureMessage = null;
   stopHeartbeat();
   stopInputLoop();
   resetInput();
