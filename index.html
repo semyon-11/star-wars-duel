@@ -21,31 +21,25 @@
 
         <div id="room-card" class="room-controls" hidden>
           <div class="room-waiting">
-            <strong id="room-code-display">------</strong>
-            <p id="room-status" role="status" aria-live="polite">Ожидаем игрока...</p>
+            <div class="room-code-row">
+              <strong id="room-code-display">КОД КОМНАТЫ: ------</strong>
+              <button id="copy-invite" class="icon-button copy-button" type="button" aria-label="Скопировать приглашение">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="8" y="8" width="12" height="12" rx="2"/>
+                  <path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>
+                </svg>
+              </button>
+            </div>
+            <p id="room-status" class="waiting-status is-waiting" role="status" aria-live="polite">Ожидаем игрока</p>
           </div>
-          <span id="player-role" class="sr-only"></span>
-          <button id="copy-invite" class="icon-button" type="button" aria-label="Скопировать приглашение">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>
-          </button>
-          <button id="leave-room" class="icon-button icon-button-danger" type="button" aria-label="Выйти из комнаты">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 21h14M7 21V4.5A1.5 1.5 0 0 1 8.5 3h7A1.5 1.5 0 0 1 17 4.5V21" fill="rgba(255, 87, 105, .13)"/>
-              <path d="M12 12h8m-3-3 3 3-3 3" />
-              <circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>
-            </svg>
-          </button>
         </div>
-
-        <div id="performance-card" class="room-controls" hidden>
-          <button id="exit-performance" class="icon-button icon-button-danger" type="button" aria-label="Завершить тест">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 21h14M7 21V4.5A1.5 1.5 0 0 1 8.5 3h7A1.5 1.5 0 0 1 17 4.5V21" fill="rgba(255, 87, 105, .13)"/>
-              <path d="M12 12h8m-3-3 3 3-3 3" />
-              <circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>
-            </svg>
-          </button>
-        </div>
+        <button id="leave-room" class="exit-button" type="button" aria-label="Выйти">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M13.5 3.5H6.75A2.25 2.25 0 0 0 4.5 5.75v12.5a2.25 2.25 0 0 0 2.25 2.25h6.75"/>
+            <path d="M10.5 12h10m-4-4 4 4-4 4"/>
+            <path d="M8 8v8"/>
+          </svg>
+        </button>
       </section>
 
       <section id="game-shell" class="game-shell" aria-label="Игровая арена" hidden>
