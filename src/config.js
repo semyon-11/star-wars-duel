@@ -2,8 +2,6 @@ const configuredNetworkUrl = import.meta.env.VITE_NETWORK_URL;
 
 const deployedNetworkUrl = 'wss://star-wars-duel-network.starwars-duel-arena-7k4m2.workers.dev';
 
-// Local development uses the local network server unless an environment
-// variable is supplied. Production builds always have a public Worker fallback.
 function normalizeWebSocketUrl(value) {
   return value
     .trim()
@@ -12,8 +10,10 @@ function normalizeWebSocketUrl(value) {
     .replace(/\/+$/, '');
 }
 
-export const NETWORK_URL = configuredNetworkUrl
-  ? normalizeWebSocketUrl(configuredNetworkUrl)
-  : import.meta.env.DEV
-    ? 'ws://127.0.0.1:8787'
-    : deployedNetworkUrl;
+// Local overrides are allowed only during development. A production build
+// always connects to the deployed Worker, even if a stale .env.local exists.
+export const NETWORK_URL = import.meta.env.DEV
+  ? configuredNetworkUrl
+    ? normalizeWebSocketUrl(configuredNetworkUrl)
+    : 'ws://127.0.0.1:8787'
+  : deployedNetworkUrl;
