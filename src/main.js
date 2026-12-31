@@ -19,7 +19,8 @@ const elements = {
   roomCode: document.querySelector('#room-code-display'),
   playerRole: document.querySelector('#player-role'),
   copyButton: document.querySelector('#copy-invite'),
-  leaveButton: document.querySelector('#leave-room')
+  leaveButton: document.querySelector('#leave-room'),
+  fullscreenButton: document.querySelector('#toggle-fullscreen')
 };
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -143,6 +144,7 @@ function startPerformanceTest() {
 }
 
 function exitPerformanceTest() {
+  exitGameFullscreen();
   if (game) {
     game.destroy(true);
     game = null;
@@ -154,6 +156,55 @@ function exitPerformanceTest() {
   elements.app.classList.remove('in-game');
   elements.homeCard.hidden = false;
 }
+
+
+function updateFullscreenButton() {
+  const isFullscreen = document.fullscreenElement === elements.gameShell;
+  elements.fullscreenButton.setAttribute('aria-label', isFullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран');
+  elements.fullscreenButton.title = isFullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран';
+  elements.fullscreenButton.setAttribute('aria-pressed', String(isFullscreen));
+  elements.fullscreenButton.innerHTML = isFullscreen
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v4H4M16 4v4h4M4 16h4v4M20 16h-4v4"/></svg>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4M16 4h4v4M4 16v4h4M20 16v4h-4"/></svg>';
+}
+
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement === elements.gameShell) {
+      await document.exitFullscreen();
+      return;
+    }
+
+    if (!elements.gameShell.requestFullscreen) {
+      throw new Error('Fullscreen API is not supported');
+    }
+
+    if (document.fullscreenElement) await document.exitFullscreen();
+    await elements.gameShell.requestFullscreen();
+  } catch {
+    const message = 'Не удалось включить полноэкранный режим. Попробуй клавишу F11 браузера.';
+    if (!elements.roomCard.hidden) setRoomStatus(message, true);
+    else elements.homeStatus.textContent = message;
+  }
+}
+
+function refreshGameScale() {
+  if (game?.scale) {
+    window.requestAnimationFrame(() => game?.scale?.refresh());
+  }
+}
+
+function exitGameFullscreen() {
+  if (document.fullscreenElement === elements.gameShell) {
+    document.exitFullscreen().catch(() => {});
+  }
+}
+
+document.addEventListener('fullscreenchange', () => {
+  updateFullscreenButton();
+  refreshGameScale();
+});
+window.addEventListener('resize', refreshGameScale);
 
 function stopInputLoop() {
   if (inputTimer !== null) {
@@ -377,6 +428,7 @@ async function copyInvite() {
 }
 
 function leaveRoom() {
+  exitGameFullscreen();
   stopConnectionTimers();
   connectionFailureMessage = null;
   stopHeartbeat();
@@ -416,6 +468,8 @@ elements.roomInput.addEventListener('input', () => {
 });
 elements.copyButton.addEventListener('click', copyInvite);
 elements.leaveButton.addEventListener('click', leaveRoom);
+elements.fullscreenButton.addEventListener('click', toggleFullscreen);
+updateFullscreenButton();
 
 const inviteCode = new URLSearchParams(window.location.search).get('room');
 if (inviteCode && /^[A-HJ-NP-Z2-9]{6}$/i.test(inviteCode)) {
