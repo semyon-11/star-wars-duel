@@ -5,6 +5,7 @@ export default class DuelScene extends Phaser.Scene {
   constructor(options = {}) {
     super(options.key || 'DuelScene');
     this.performanceMode = options.performanceMode === true;
+    this.localMode = options.localMode === true;
   }
 
   create() {
@@ -18,6 +19,10 @@ export default class DuelScene extends Phaser.Scene {
 
     if (this.performanceMode) {
       this.createPerformanceMode();
+    }
+
+    if (this.localMode) {
+      this.createLocalMode();
     }
   }
 
@@ -136,18 +141,166 @@ export default class DuelScene extends Phaser.Scene {
   }
 
   createControls() {
-    this.keys = this.input.keyboard.addKeys({
+    const keyMap = {
       left: Phaser.Input.Keyboard.KeyCodes.A,
       right: Phaser.Input.Keyboard.KeyCodes.D,
       jump: Phaser.Input.Keyboard.KeyCodes.SPACE
-    });
+    };
 
+    if (this.localMode) {
+      keyMap.attack = Phaser.Input.Keyboard.KeyCodes.F;
+      keyMap.escape = Phaser.Input.Keyboard.KeyCodes.ESC;
+    }
+
+    this.keys = this.input.keyboard.addKeys(keyMap);
     this.input.mouse.disableContextMenu();
+
+    if (this.localMode) {
+      this.player2Keys = this.input.keyboard.addKeys({
+        left: Phaser.Input.Keyboard.KeyCodes.LEFT,
+        right: Phaser.Input.Keyboard.KeyCodes.RIGHT,
+        jump: Phaser.Input.Keyboard.KeyCodes.UP,
+        attack: Phaser.Input.Keyboard.KeyCodes.ENTER
+      });
+      this.input.keyboard.addCapture([
+        Phaser.Input.Keyboard.KeyCodes.SPACE,
+        Phaser.Input.Keyboard.KeyCodes.LEFT,
+        Phaser.Input.Keyboard.KeyCodes.RIGHT,
+        Phaser.Input.Keyboard.KeyCodes.UP,
+        Phaser.Input.Keyboard.KeyCodes.ENTER,
+        Phaser.Input.Keyboard.KeyCodes.ESC,
+        Phaser.Input.Keyboard.KeyCodes.F
+      ]);
+      return;
+    }
+
     this.input.on('pointerdown', (pointer) => {
       if (pointer.button === 0) window.duelInput.attackPressed = true;
     });
   }
 
+  createLocalMode() {
+    const createPlayerState = (x, facing) => ({
+      x,
+      y: 655,
+      vx: 0,
+      vy: 0,
+      knockbackX: 0,
+      facing,
+      health: 100,
+      onGround: true,
+      attackTimer: 0,
+      attackHasHit: false,
+      hitFlash: 0,
+      input: { left: false, right: false, jumpPressed: false, attackPressed: false }
+    });
+
+    this.localState = {
+      players: [createPlayerState(300, 1), createPlayerState(980, -1)],
+      connected: [true, true],
+      started: true,
+      gameOver: false,
+      winner: null
+    };
+  }
+
+  updateLocalPlayer(player, opponent, dt) {
+    const previousY = player.y;
+    let direction = 0;
+    if (player.input.left) direction -= 1;
+    if (player.input.right) direction += 1;
+    player.vx = direction * 285;
+
+    if (direction !== 0) {
+      player.facing = Math.sign(direction);
+    } else {
+      player.facing = opponent.x >= player.x ? 1 : -1;
+    }
+
+    if (player.input.jumpPressed && player.onGround) {
+      player.vy = -640;
+      player.onGround = false;
+    }
+
+    if (player.input.attackPressed && player.attackTimer <= 0) {
+      player.attackTimer = 0.28;
+      player.attackHasHit = false;
+    }
+
+    player.x += (player.vx + player.knockbackX) * dt;
+    player.knockbackX *= Math.exp(-7 * dt);
+    player.vy += 1550 * dt;
+    player.y += player.vy * dt;
+    player.onGround = false;
+
+    for (const platform of this.platformDefinitions) {
+      const left = platform.x - platform.width / 2;
+      const right = platform.x + platform.width / 2;
+      const crossedTop = previousY <= platform.y && player.y >= platform.y;
+      const overlapsX = player.x + 17 > left && player.x - 17 < right;
+      if (player.vy >= 0 && crossedTop && overlapsX) {
+        player.y = platform.y;
+        player.vy = 0;
+        player.onGround = true;
+      }
+    }
+
+    player.x = Phaser.Math.Clamp(player.x, 32, 1248);
+    if (player.y > 820) {
+      player.y = 570;
+      player.vy = 0;
+      player.health = Math.max(0, player.health - 20);
+    }
+
+    player.attackTimer = Math.max(0, player.attackTimer - dt);
+    player.hitFlash = Math.max(0, player.hitFlash - dt);
+  }
+
+  checkLocalAttack(attacker, target) {
+    const active = attacker.attackTimer < 0.28 - 0.07 && attacker.attackTimer > 0.07;
+    if (!active || attacker.attackHasHit) return;
+
+    const dx = target.x - attacker.x;
+    const inFront = dx * attacker.facing > -8;
+    const inRange = Math.abs(dx) < 100 && Math.abs(target.y - attacker.y) < 82;
+
+    if (inFront && inRange) {
+      target.health = Math.max(0, target.health - 14);
+      target.knockbackX = attacker.facing * 360;
+      target.vy = -210;
+      target.onGround = false;
+      target.hitFlash = 0.12;
+      attacker.attackHasHit = true;
+    }
+  }
+
+  updateLocalSimulation(delta, inputs) {
+    const state = this.localState;
+    if (state.gameOver) return;
+
+    const dt = Math.min(Math.max(delta / 1000, 0), 0.05);
+    const [player1, player2] = state.players;
+    player1.input = inputs[0];
+    player2.input = inputs[1];
+
+    this.updateLocalPlayer(player1, player2, dt);
+    this.updateLocalPlayer(player2, player1, dt);
+    this.checkLocalAttack(player1, player2);
+    this.checkLocalAttack(player2, player1);
+
+    for (const player of state.players) {
+      player.input.jumpPressed = false;
+      player.input.attackPressed = false;
+    }
+
+    if (player1.health <= 0) {
+      state.gameOver = true;
+      state.winner = 1;
+    } else if (player2.health <= 0) {
+      state.gameOver = true;
+      state.winner = 0;
+    }
+  }
 
   createPerformanceMode() {
     this.performanceState = {
@@ -283,17 +436,45 @@ export default class DuelScene extends Phaser.Scene {
   }
 
   update(time, delta) {
-    const input = window.duelInput;
-    input.left = this.keys.left.isDown;
-    input.right = this.keys.right.isDown;
-    if (Phaser.Input.Keyboard.JustDown(this.keys.jump)) input.jumpPressed = true;
+    let state;
 
-    if (this.performanceMode) {
-      this.updatePerformanceSimulation(time, delta);
+    if (this.localMode) {
+      if (Phaser.Input.Keyboard.JustDown(this.keys.escape)) {
+        window.dispatchEvent(new Event('duel:exit-local'));
+        return;
+      }
+
+      const inputs = [
+        {
+          left: this.keys.left.isDown,
+          right: this.keys.right.isDown,
+          jumpPressed: Phaser.Input.Keyboard.JustDown(this.keys.jump),
+          attackPressed: Phaser.Input.Keyboard.JustDown(this.keys.attack)
+        },
+        {
+          left: this.player2Keys.left.isDown,
+          right: this.player2Keys.right.isDown,
+          jumpPressed: Phaser.Input.Keyboard.JustDown(this.player2Keys.jump),
+          attackPressed: Phaser.Input.Keyboard.JustDown(this.player2Keys.attack)
+        }
+      ];
+
+      this.updateLocalSimulation(delta, inputs);
+      state = this.localState;
+    } else {
+      const input = window.duelInput;
+      input.left = this.keys.left.isDown;
+      input.right = this.keys.right.isDown;
+      if (Phaser.Input.Keyboard.JustDown(this.keys.jump)) input.jumpPressed = true;
+
+      if (this.performanceMode) {
+        this.updatePerformanceSimulation(time, delta);
+      }
+
+      const network = window.duelNetwork;
+      state = this.performanceMode ? this.performanceState : network?.state;
     }
 
-    const network = window.duelNetwork;
-    const state = this.performanceMode ? this.performanceState : network?.state;
     if (!state) return;
 
     if (state.players?.[0]) this.player1.receiveState(state.players[0]);
