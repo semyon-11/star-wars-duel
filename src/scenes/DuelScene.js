@@ -192,6 +192,7 @@ export default class DuelScene extends Phaser.Scene {
     const keyMap = {
       left: Phaser.Input.Keyboard.KeyCodes.A,
       right: Phaser.Input.Keyboard.KeyCodes.D,
+      down: Phaser.Input.Keyboard.KeyCodes.S,
       jump: this.localMode
         ? Phaser.Input.Keyboard.KeyCodes.W
         : Phaser.Input.Keyboard.KeyCodes.SPACE,
@@ -209,6 +210,7 @@ export default class DuelScene extends Phaser.Scene {
       this.player2Keys = this.input.keyboard.addKeys({
         left: Phaser.Input.Keyboard.KeyCodes.LEFT,
         right: Phaser.Input.Keyboard.KeyCodes.RIGHT,
+        down: Phaser.Input.Keyboard.KeyCodes.DOWN,
         jump: Phaser.Input.Keyboard.KeyCodes.UP,
         attack: Phaser.Input.Keyboard.KeyCodes.ENTER
       });
@@ -221,6 +223,7 @@ export default class DuelScene extends Phaser.Scene {
         Phaser.Input.Keyboard.KeyCodes.LEFT,
         Phaser.Input.Keyboard.KeyCodes.RIGHT,
         Phaser.Input.Keyboard.KeyCodes.UP,
+        Phaser.Input.Keyboard.KeyCodes.DOWN,
         Phaser.Input.Keyboard.KeyCodes.ENTER,
         Phaser.Input.Keyboard.KeyCodes.R
       ]);
@@ -245,7 +248,7 @@ export default class DuelScene extends Phaser.Scene {
       attackTimer: 0,
       attackHasHit: false,
       hitFlash: 0,
-      input: { left: false, right: false, jumpPressed: false, attackPressed: false }
+      input: { left: false, right: false, downPressed: false, jumpPressed: false, attackPressed: false }
     };
   }
 
@@ -275,6 +278,14 @@ export default class DuelScene extends Phaser.Scene {
 
   updateLocalPlayer(player, opponent, dt) {
     const previousY = player.y;
+    const dropThroughY = player.input.downPressed && player.onGround && player.y < 655
+      ? player.y
+      : null;
+    if (dropThroughY !== null) {
+      player.vy = 180;
+      player.onGround = false;
+    }
+
     let direction = 0;
     if (player.input.left) direction -= 1;
     if (player.input.right) direction += 1;
@@ -305,6 +316,7 @@ export default class DuelScene extends Phaser.Scene {
     for (const platform of this.platformDefinitions) {
       const left = platform.x - platform.width / 2;
       const right = platform.x + platform.width / 2;
+      if (dropThroughY === platform.y) continue;
       const crossedTop = previousY <= platform.y && player.y >= platform.y;
       const overlapsX = player.x + 17 > left && player.x - 17 < right;
       if (player.vy >= 0 && crossedTop && overlapsX) {
@@ -358,6 +370,7 @@ export default class DuelScene extends Phaser.Scene {
     this.checkLocalAttack(player2, player1);
 
     for (const player of state.players) {
+      player.input.downPressed = false;
       player.input.jumpPressed = false;
       player.input.attackPressed = false;
     }
@@ -539,12 +552,14 @@ export default class DuelScene extends Phaser.Scene {
         {
           left: this.keys.left.isDown,
           right: this.keys.right.isDown,
+          downPressed: Phaser.Input.Keyboard.JustDown(this.keys.down),
           jumpPressed: Phaser.Input.Keyboard.JustDown(this.keys.jump),
           attackPressed: Phaser.Input.Keyboard.JustDown(this.keys.attack)
         },
         {
           left: this.player2Keys.left.isDown,
           right: this.player2Keys.right.isDown,
+          downPressed: Phaser.Input.Keyboard.JustDown(this.player2Keys.down),
           jumpPressed: Phaser.Input.Keyboard.JustDown(this.player2Keys.jump),
           attackPressed: Phaser.Input.Keyboard.JustDown(this.player2Keys.attack)
         }
