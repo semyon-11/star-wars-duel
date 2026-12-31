@@ -165,9 +165,9 @@ export default class DuelScene extends Phaser.Scene {
     this.performanceHudElapsed = 0;
     this.botAttackCooldown = 1.0;
 
-    this.add.rectangle(640, 28, 112, 38, 0x030a15, 0.76)
+    this.add.rectangle(70, 28, 112, 38, 0x030a15, 0.82)
       .setDepth(19);
-    this.performanceText = this.add.text(640, 28, '0 fps', {
+    this.performanceText = this.add.text(70, 28, '0 fps', {
       fontFamily: 'Arial, sans-serif',
       fontSize: '18px',
       fontStyle: 'bold',
