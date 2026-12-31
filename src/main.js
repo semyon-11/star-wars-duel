@@ -161,7 +161,6 @@ function exitPerformanceTest() {
 function updateFullscreenButton() {
   const isFullscreen = document.fullscreenElement === elements.gameShell;
   elements.fullscreenButton.setAttribute('aria-label', isFullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран');
-  elements.fullscreenButton.title = isFullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран';
   elements.fullscreenButton.setAttribute('aria-pressed', String(isFullscreen));
   elements.fullscreenButton.innerHTML = isFullscreen
     ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v4H4M16 4v4h4M4 16h4v4M20 16h-4v4"/></svg>'
