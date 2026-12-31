@@ -7,9 +7,7 @@ const elements = {
   app: document.querySelector('#app'),
   homeCard: document.querySelector('#home-card'),
   roomCard: document.querySelector('#room-card'),
-  performanceCard: document.querySelector('#performance-card'),
   performanceButton: document.querySelector('#performance-mode'),
-  exitPerformanceButton: document.querySelector('#exit-performance'),
   gameShell: document.querySelector('#game-shell'),
   createButton: document.querySelector('#create-room'),
   joinButton: document.querySelector('#join-room'),
@@ -17,7 +15,6 @@ const elements = {
   homeStatus: document.querySelector('#home-status'),
   roomStatus: document.querySelector('#room-status'),
   roomCode: document.querySelector('#room-code-display'),
-  playerRole: document.querySelector('#player-role'),
   copyButton: document.querySelector('#copy-invite'),
   leaveButton: document.querySelector('#leave-room'),
   fullscreenButton: document.querySelector('#toggle-fullscreen')
@@ -56,6 +53,13 @@ function setHomeStatus(message, isError = false) {
 function setRoomStatus(message, isError = false) {
   elements.roomStatus.textContent = message;
   elements.roomStatus.classList.toggle('error', isError);
+  elements.roomStatus.classList.remove('is-waiting');
+}
+
+function setWaitingRoomStatus() {
+  elements.roomStatus.textContent = 'Ожидаем игрока';
+  elements.roomStatus.classList.remove('error');
+  elements.roomStatus.classList.add('is-waiting');
 }
 
 function makeRoomCode() {
@@ -74,10 +78,10 @@ function showRoomInterface(code) {
   elements.app.classList.add('in-game');
   elements.homeCard.hidden = true;
   elements.roomCard.hidden = false;
+  elements.leaveButton.hidden = false;
   elements.gameShell.hidden = true;
-  elements.roomCode.textContent = code;
-  elements.roomStatus.textContent = 'Ожидаем игрока...';
-  elements.roomStatus.hidden = false;
+  elements.roomCode.textContent = `КОД КОМНАТЫ: ${code}`;
+  setWaitingRoomStatus();
   const inviteUrl = new URL(window.location.href);
   inviteUrl.searchParams.set('room', code);
   history.replaceState(null, '', inviteUrl);
@@ -87,7 +91,8 @@ function updateRoomStatus(state) {
   if (!state || localPlayerSlot === null) return;
 
   const matchStarted = state.started && state.connected.every(Boolean);
-  elements.roomStatus.hidden = matchStarted;
+  elements.roomCard.hidden = matchStarted;
+  elements.leaveButton.hidden = matchStarted;
   elements.gameShell.hidden = !matchStarted;
 
   if (matchStarted) {
@@ -97,7 +102,7 @@ function updateRoomStatus(state) {
       game.scene.resume('DuelScene');
     }
   } else {
-    elements.roomStatus.textContent = 'Ожидаем игрока...';
+    setWaitingRoomStatus();
     if (game) game.scene.pause('DuelScene');
   }
 }
@@ -142,25 +147,10 @@ function startPerformanceTest() {
   resetInput();
   elements.homeCard.hidden = true;
   elements.roomCard.hidden = true;
-  elements.performanceCard.hidden = false;
+  elements.leaveButton.hidden = true;
   elements.gameShell.hidden = false;
   startGame({ performanceMode: true });
 }
-
-function exitPerformanceTest() {
-  exitGameFullscreen();
-  if (game) {
-    game.destroy(true);
-    game = null;
-  }
-
-  resetInput();
-  elements.performanceCard.hidden = true;
-  elements.gameShell.hidden = true;
-  elements.app.classList.remove('in-game');
-  elements.homeCard.hidden = false;
-}
-
 
 function updateFullscreenButton() {
   const isFullscreen = document.fullscreenElement === elements.gameShell;
@@ -423,7 +413,6 @@ async function copyInvite() {
   inviteUrl.searchParams.set('room', currentRoomCode);
   try {
     await navigator.clipboard.writeText(inviteUrl.toString());
-    setRoomStatus('Ссылка скопирована. Отправь её другу!');
   } catch {
     window.prompt('Скопируй ссылку-приглашение:', inviteUrl.toString());
   }
@@ -450,6 +439,7 @@ function leaveRoom() {
   window.duelNetwork = { slot: null, state: null };
   elements.roomCard.hidden = true;
   elements.gameShell.hidden = true;
+  elements.leaveButton.hidden = false;
   elements.app.classList.remove('in-game');
   elements.homeCard.hidden = false;
   elements.roomInput.value = '';
@@ -460,7 +450,6 @@ function leaveRoom() {
 
 elements.createButton.addEventListener('click', createRoom);
 elements.performanceButton.addEventListener('click', startPerformanceTest);
-elements.exitPerformanceButton.addEventListener('click', exitPerformanceTest);
 elements.joinButton.addEventListener('click', joinRoom);
 elements.roomInput.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') joinRoom();
@@ -469,7 +458,14 @@ elements.roomInput.addEventListener('input', () => {
   elements.roomInput.value = elements.roomInput.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, '').slice(0, 6);
 });
 elements.copyButton.addEventListener('click', copyInvite);
-elements.leaveButton.addEventListener('click', leaveRoom);
+elements.leaveButton.addEventListener('click', () => {
+  if (hasEnteredRoom || currentRoomCode) {
+    leaveRoom();
+    return;
+  }
+  window.close();
+  if (!window.closed && window.history.length > 1) window.history.back();
+});
 elements.fullscreenButton.addEventListener('click', toggleFullscreen);
 updateFullscreenButton();
 
