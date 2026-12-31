@@ -26,7 +26,7 @@ body {
 body::before {
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: 0;
   content: "";
   pointer-events: none;
   opacity: .38;
@@ -43,6 +43,8 @@ button:disabled { opacity: .48; cursor: wait; }
 [hidden] { display: none !important; }
 
 #app {
+  position: relative;
+  z-index: 1;
   display: flex;
   min-height: 100vh;
   flex-direction: column;
