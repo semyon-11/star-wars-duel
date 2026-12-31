@@ -117,17 +117,17 @@ button:disabled { opacity: .48; cursor: wait; }
   font-size: 10px;
 }
 .menu-button-test:hover { color: #d3eaff; }
-.sr-only {
-  position: absolute !important;
-  width: 1px !important;
-  height: 1px !important;
-  padding: 0 !important;
-  margin: -1px !important;
-  overflow: hidden !important;
-  clip: rect(0, 0, 0, 0) !important;
-  white-space: nowrap !important;
-  border: 0 !important;
+.connection-status {
+  min-height: 12px;
+  margin: 0;
+  color: #9fb8cc;
+  font-size: 11px;
+  font-weight: 550;
+  line-height: 1.4;
+  text-align: center;
 }
+.connection-status:empty { display: none; }
+.connection-status.error { color: var(--red); }
 .room-controls {
   display: flex;
   width: 100%;
