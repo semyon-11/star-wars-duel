@@ -130,10 +130,12 @@ button:disabled { opacity: .48; cursor: wait; }
 }
 .room-controls {
   display: flex;
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
   margin: 0 auto 9px;
 }
 .room-waiting {
