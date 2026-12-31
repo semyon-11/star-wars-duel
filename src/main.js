@@ -398,6 +398,12 @@ function connectToRoom(code, attempt = 1) {
 
     if (message.type === 'pong') return;
 
+    if (message.type === 'room-expired') {
+      socket = null;
+      leaveRoom('Комната удалена после выхода игрока.');
+      return;
+    }
+
     if (message.type === 'error') {
       if (hasEnteredRoom) {
         setRoomStatus(message.message || 'Ошибка комнаты.', true);
@@ -482,24 +488,26 @@ async function copyInvite() {
   }
 }
 
-function leaveRoom() {
-  exitGameFullscreen();
+function leaveRoom(homeMessage = '') {
+  const socketToClose = socket;
+  socket = null;
+
+  try {
+    exitGameFullscreen();
+  } catch {
+    // Leaving the room must work even if fullscreen exit fails.
+  }
+
   stopConnectionTimers();
   stopHeartbeat();
   stopInputLoop();
   resetInput();
-  if (socket) {
-    socket.close(1000, 'Player left room');
-    socket = null;
-  }
-  if (game) {
-    game.destroy(true);
-    game = null;
-  }
+
   currentRoomCode = null;
   localPlayerSlot = null;
   hasEnteredRoom = false;
   window.duelNetwork = { slot: null, state: null };
+
   elements.roomCard.hidden = true;
   elements.gameShell.hidden = true;
   elements.leaveButton.hidden = false;
@@ -507,8 +515,33 @@ function leaveRoom() {
   elements.homeCard.hidden = false;
   elements.roomInput.value = '';
   setButtonsDisabled(false);
-  setHomeStatus('');
-  history.replaceState(null, '', window.location.pathname);
+  setHomeStatus(homeMessage, Boolean(homeMessage));
+
+  if (game) {
+    try {
+      game.destroy(true);
+    } catch {
+      // The lobby is restored even if Phaser cleanup fails.
+    }
+    game = null;
+  }
+
+  if (socketToClose && (
+    socketToClose.readyState === WebSocket.CONNECTING
+    || socketToClose.readyState === WebSocket.OPEN
+  )) {
+    try {
+      socketToClose.close(1000, 'Player left room');
+    } catch {
+      // The server also expires rooms when a connection is lost unexpectedly.
+    }
+  }
+
+  try {
+    history.replaceState(null, '', window.location.pathname);
+  } catch {
+    // URL cleanup must not prevent returning to the lobby.
+  }
 }
 
 elements.createButton.addEventListener('click', createRoom);
@@ -521,11 +554,14 @@ elements.roomInput.addEventListener('input', () => {
   elements.roomInput.value = elements.roomInput.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, '').slice(0, 6);
 });
 elements.copyButton.addEventListener('click', copyInvite);
-elements.leaveButton.addEventListener('click', () => {
-  if (hasEnteredRoom || currentRoomCode) {
+elements.leaveButton.addEventListener('click', (event) => {
+  event.preventDefault();
+
+  if (hasEnteredRoom || currentRoomCode || localPlayerSlot !== null || !elements.roomCard.hidden) {
     leaveRoom();
     return;
   }
+
   window.close();
   if (!window.closed && window.history.length > 1) window.history.back();
 });
