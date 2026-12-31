@@ -586,7 +586,7 @@ elements.localButton.addEventListener('click', startLocalGame);
 elements.createButton.addEventListener('click', createRoom);
 elements.performanceButton.addEventListener('click', startPerformanceTest);
 elements.joinButton.addEventListener('click', joinRoom);
-window.addEventListener('duel:exit-local', () => leaveRoom());
+window.addEventListener('duel:exit-local', () => window.setTimeout(() => leaveRoom(), 0));
 elements.roomInput.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') joinRoom();
 });
