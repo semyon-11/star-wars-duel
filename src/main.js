@@ -586,7 +586,29 @@ elements.localButton.addEventListener('click', startLocalGame);
 elements.createButton.addEventListener('click', createRoom);
 elements.performanceButton.addEventListener('click', startPerformanceTest);
 elements.joinButton.addEventListener('click', joinRoom);
-window.addEventListener('duel:exit-local', () => window.setTimeout(() => leaveRoom(), 0));
+window.addEventListener('duel:rematch-online', () => {
+  if (!socket || socket.readyState !== WebSocket.OPEN) return;
+
+  try {
+    socket.send(JSON.stringify({ type: 'rematch' }));
+  } catch {
+    setRoomStatus('Не удалось начать новый бой. Проверь соединение.', true);
+  }
+});
+window.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+
+  if (game || currentRoomCode || hasEnteredRoom || !elements.roomCard.hidden) {
+    event.preventDefault();
+    leaveRoom();
+    return;
+  }
+
+  if (!elements.onlineCard.hidden) {
+    event.preventDefault();
+    returnToMainMenu();
+  }
+});
 elements.roomInput.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') joinRoom();
 });
