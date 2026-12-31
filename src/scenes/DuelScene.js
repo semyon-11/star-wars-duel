@@ -129,6 +129,54 @@ export default class DuelScene extends Phaser.Scene {
   createHud() {
     this.p1Bar = this.add.graphics();
     this.p2Bar = this.add.graphics();
+
+    if (this.performanceMode) return;
+
+    this.player1Label = this.add.text(153, 29, 'PLAYER 1', {
+      fontFamily: 'Arial, sans-serif',
+      fontSize: '19px',
+      fontStyle: 'bold',
+      color: '#73c6ff',
+      align: 'center'
+    }).setOrigin(0.5).setDepth(20);
+
+    this.player2Label = this.add.text(1125, 29, 'PLAYER 2', {
+      fontFamily: 'Arial, sans-serif',
+      fontSize: '19px',
+      fontStyle: 'bold',
+      color: '#ff7783',
+      align: 'center'
+    }).setOrigin(0.5).setDepth(20);
+
+    this.scoreText = this.add.text(640, 29, 'СЧЁТ 0 : 0', {
+      fontFamily: 'Arial, sans-serif',
+      fontSize: '18px',
+      fontStyle: 'bold',
+      color: '#e8f4ff',
+      align: 'center'
+    }).setOrigin(0.5).setDepth(20);
+
+    this.resultPanel = this.add.rectangle(640, 356, 560, 150, 0x030a15, 0.94)
+      .setDepth(39)
+      .setVisible(false);
+
+    this.resultTitle = this.add.text(640, 336, '', {
+      fontFamily: 'Arial, sans-serif',
+      fontSize: '32px',
+      fontStyle: 'bold',
+      color: '#ffffff',
+      align: 'center'
+    }).setOrigin(0.5).setDepth(40);
+
+    this.resultHint = this.add.text(640, 385, 'Нажми R, чтобы начать новый бой', {
+      fontFamily: 'Arial, sans-serif',
+      fontSize: '18px',
+      color: '#b9d8f0',
+      align: 'center'
+    }).setOrigin(0.5).setDepth(40);
+
+    this.lastMatchScore = null;
+    this.lastResultWinner = null;
   }
 
   createFighters() {
@@ -144,12 +192,14 @@ export default class DuelScene extends Phaser.Scene {
     const keyMap = {
       left: Phaser.Input.Keyboard.KeyCodes.A,
       right: Phaser.Input.Keyboard.KeyCodes.D,
-      jump: Phaser.Input.Keyboard.KeyCodes.SPACE
+      jump: this.localMode
+        ? Phaser.Input.Keyboard.KeyCodes.W
+        : Phaser.Input.Keyboard.KeyCodes.SPACE,
+      rematch: Phaser.Input.Keyboard.KeyCodes.R
     };
 
     if (this.localMode) {
       keyMap.attack = Phaser.Input.Keyboard.KeyCodes.F;
-      keyMap.escape = Phaser.Input.Keyboard.KeyCodes.ESC;
     }
 
     this.keys = this.input.keyboard.addKeys(keyMap);
@@ -163,13 +213,16 @@ export default class DuelScene extends Phaser.Scene {
         attack: Phaser.Input.Keyboard.KeyCodes.ENTER
       });
       this.input.keyboard.addCapture([
-        Phaser.Input.Keyboard.KeyCodes.SPACE,
+        Phaser.Input.Keyboard.KeyCodes.W,
+        Phaser.Input.Keyboard.KeyCodes.A,
+        Phaser.Input.Keyboard.KeyCodes.S,
+        Phaser.Input.Keyboard.KeyCodes.D,
+        Phaser.Input.Keyboard.KeyCodes.F,
         Phaser.Input.Keyboard.KeyCodes.LEFT,
         Phaser.Input.Keyboard.KeyCodes.RIGHT,
         Phaser.Input.Keyboard.KeyCodes.UP,
         Phaser.Input.Keyboard.KeyCodes.ENTER,
-        Phaser.Input.Keyboard.KeyCodes.ESC,
-        Phaser.Input.Keyboard.KeyCodes.F
+        Phaser.Input.Keyboard.KeyCodes.R
       ]);
       return;
     }
@@ -179,8 +232,8 @@ export default class DuelScene extends Phaser.Scene {
     });
   }
 
-  createLocalMode() {
-    const createPlayerState = (x, facing) => ({
+  createLocalPlayerState(x, facing) {
+    return {
       x,
       y: 655,
       vx: 0,
@@ -193,15 +246,31 @@ export default class DuelScene extends Phaser.Scene {
       attackHasHit: false,
       hitFlash: 0,
       input: { left: false, right: false, jumpPressed: false, attackPressed: false }
-    });
+    };
+  }
 
+  createLocalMode() {
     this.localState = {
-      players: [createPlayerState(300, 1), createPlayerState(980, -1)],
+      players: [
+        this.createLocalPlayerState(300, 1),
+        this.createLocalPlayerState(980, -1)
+      ],
       connected: [true, true],
       started: true,
       gameOver: false,
-      winner: null
+      winner: null,
+      scores: [0, 0]
     };
+  }
+
+  resetLocalRound() {
+    this.localState.players = [
+      this.createLocalPlayerState(300, 1),
+      this.createLocalPlayerState(980, -1)
+    ];
+    this.localState.started = true;
+    this.localState.gameOver = false;
+    this.localState.winner = null;
   }
 
   updateLocalPlayer(player, opponent, dt) {
@@ -296,9 +365,11 @@ export default class DuelScene extends Phaser.Scene {
     if (player1.health <= 0) {
       state.gameOver = true;
       state.winner = 1;
+      state.scores[1] += 1;
     } else if (player2.health <= 0) {
       state.gameOver = true;
       state.winner = 0;
+      state.scores[0] += 1;
     }
   }
 
@@ -410,6 +481,31 @@ export default class DuelScene extends Phaser.Scene {
     }
   }
 
+  updateMatchHud(state) {
+    if (this.performanceMode || !this.scoreText) return;
+
+    const scores = Array.isArray(state.scores) ? state.scores : [0, 0];
+    const scoreText = `СЧЁТ ${scores[0] ?? 0} : ${scores[1] ?? 0}`;
+    if (scoreText !== this.lastMatchScore) {
+      this.scoreText.setText(scoreText);
+      this.lastMatchScore = scoreText;
+    }
+
+    const winner = state.gameOver && (state.winner === 0 || state.winner === 1)
+      ? state.winner
+      : null;
+    this.resultPanel.setVisible(winner !== null);
+    this.resultTitle.setVisible(winner !== null);
+    this.resultHint.setVisible(winner !== null);
+
+    if (winner !== null && winner !== this.lastResultWinner) {
+      this.resultTitle.setText(`ПОБЕДИТЕЛЬ: PLAYER ${winner + 1}`);
+      this.lastResultWinner = winner;
+    } else if (winner === null) {
+      this.lastResultWinner = null;
+    }
+  }
+
   updateHealthBars() {
     const barWidth = 250;
     const barHeight = 13;
@@ -439,11 +535,6 @@ export default class DuelScene extends Phaser.Scene {
     let state;
 
     if (this.localMode) {
-      if (Phaser.Input.Keyboard.JustDown(this.keys.escape)) {
-        window.dispatchEvent(new Event('duel:exit-local'));
-        return;
-      }
-
       const inputs = [
         {
           left: this.keys.left.isDown,
@@ -477,11 +568,25 @@ export default class DuelScene extends Phaser.Scene {
 
     if (!state) return;
 
+    if (
+      !this.performanceMode
+      && state.gameOver
+      && Phaser.Input.Keyboard.JustDown(this.keys.rematch)
+    ) {
+      if (this.localMode) {
+        this.resetLocalRound();
+      } else {
+        window.dispatchEvent(new Event('duel:rematch-online'));
+      }
+      state = this.localMode ? this.localState : state;
+    }
+
     if (state.players?.[0]) this.player1.receiveState(state.players[0]);
     if (state.players?.[1]) this.player2.receiveState(state.players[1]);
     this.player1.render(delta);
     this.player2.render(delta);
     this.updateHealthBars();
+    this.updateMatchHud(state);
 
     this.lastGameOverState = state.gameOver;
   }
