@@ -12,6 +12,8 @@ const WORLD = {
 };
 
 const ATTACK_DURATION = 0.28;
+const ROOM_IDLE_TIMEOUT_MS = 3 * 60 * 1000;
+const ROOM_EXPIRED_CLOSE_CODE = 4001;
 const PLAYER_SPEED = 285;
 const JUMP_SPEED = 640;
 const GRAVITY = 1550;
@@ -213,6 +215,9 @@ export class GameRoom extends DurableObject {
       return new Response('Room is full.', { status: 409 });
     }
 
+    // A player rejoined before the expiry deadline, so keep this room alive.
+    await this.ctx.storage.deleteAlarm();
+
     const occupiedSlots = new Set(activeSockets.map((webSocket) => webSocket.deserializeAttachment()?.slot));
     const slot = occupiedSlots.has(0) ? 1 : 0;
 
@@ -288,14 +293,52 @@ export class GameRoom extends DurableObject {
     this.broadcastState();
   }
 
-  webSocketClose(webSocket) {
+  async webSocketClose(webSocket, code, reason) {
+    // Complete the close handshake for hibernatable WebSockets when needed.
+    try {
+      webSocket.close();
+    } catch {
+      // The outgoing side may already be closed by the runtime.
+    }
+
     this.refreshConnected(webSocket);
     this.broadcastState();
+
+    // Expiration closes must not schedule another expiration alarm.
+    if (code !== ROOM_EXPIRED_CLOSE_CODE) {
+      await this.ctx.storage.setAlarm(Date.now() + ROOM_IDLE_TIMEOUT_MS);
+    }
   }
 
-  webSocketError(webSocket) {
+  async webSocketError(webSocket) {
     this.refreshConnected(webSocket);
     this.broadcastState();
+    await this.ctx.storage.setAlarm(Date.now() + ROOM_IDLE_TIMEOUT_MS);
+  }
+
+  async alarm() {
+    const activeSockets = this.ctx.getWebSockets();
+    const payload = JSON.stringify({ type: 'room-expired' });
+
+    for (const webSocket of activeSockets) {
+      try {
+        webSocket.send(payload);
+      } catch {
+        // A disconnected socket may no longer be able to receive the notice.
+      }
+
+      try {
+        webSocket.close(ROOM_EXPIRED_CLOSE_CODE, 'Room expired');
+      } catch {
+        // The socket may already be closing.
+      }
+    }
+
+    // Clear the logical room state. A later connection using this code starts
+    // a completely new room, even if the Durable Object instance is reused.
+    this.gameState = createGameState();
+    this.roomCode = null;
+    await this.ctx.storage.deleteAlarm();
   }
 
   refreshConnected(closedSocket = null) {
