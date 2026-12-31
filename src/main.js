@@ -74,8 +74,10 @@ function showRoomInterface(code) {
   elements.app.classList.add('in-game');
   elements.homeCard.hidden = true;
   elements.roomCard.hidden = false;
-  elements.gameShell.hidden = false;
+  elements.gameShell.hidden = true;
   elements.roomCode.textContent = code;
+  elements.roomStatus.textContent = 'Ожидаем игрока...';
+  elements.roomStatus.hidden = false;
   const inviteUrl = new URL(window.location.href);
   inviteUrl.searchParams.set('room', code);
   history.replaceState(null, '', inviteUrl);
@@ -84,17 +86,19 @@ function showRoomInterface(code) {
 function updateRoomStatus(state) {
   if (!state || localPlayerSlot === null) return;
 
-  const connectedCount = state.connected.filter(Boolean).length;
-  const role = localPlayerSlot === 0 ? 'Игрок 1 · СИНИЙ МЕЧ' : 'Игрок 2 · КРАСНЫЙ МЕЧ';
-  elements.playerRole.textContent = `Ты подключён как ${role}.`;
+  const matchStarted = state.started && state.connected.every(Boolean);
+  elements.roomStatus.hidden = matchStarted;
+  elements.gameShell.hidden = !matchStarted;
 
-  if (state.gameOver) {
-    const result = state.winner === localPlayerSlot ? 'Ты победил! Можно сыграть ещё раз.' : 'Ты проиграл. Можно сыграть ещё раз.';
-    setRoomStatus(result);
-  } else if (connectedCount === 2 && state.started) {
-    setRoomStatus('Оба игрока подключены. Бой начался!');
+  if (matchStarted) {
+    if (!game) {
+      startGame();
+    } else {
+      game.scene.resume('DuelScene');
+    }
   } else {
-    setRoomStatus('Ожидаем второго игрока… Отправь ему код или ссылку комнаты.');
+    elements.roomStatus.textContent = 'Ожидаем игрока...';
+    if (game) game.scene.pause('DuelScene');
   }
 }
 
@@ -361,7 +365,6 @@ function connectToRoom(code) {
       hasEnteredRoom = true;
       setButtonsDisabled(false);
       showRoomInterface(code);
-      startGame();
       startInputLoop();
       updateRoomStatus(message.state);
       return;
