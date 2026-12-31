@@ -10,12 +10,17 @@
     <main id="app">
       <section id="lobby" class="lobby">
         <div id="home-card" class="minimal-menu">
+          <button id="online-mode" class="menu-button menu-button-primary" type="button">Играть онлайн</button>
+          <button id="local-mode" class="menu-button" type="button">Играть на одном устройстве</button>
+          <button id="performance-mode" class="menu-button menu-button-test" type="button">Тест производительности</button>
+        </div>
+
+        <div id="online-card" class="minimal-menu" hidden>
           <button id="create-room" class="menu-button menu-button-primary" type="button">Создать комнату</button>
           <div class="join-row">
             <input id="room-code-input" type="text" inputmode="text" autocomplete="off" maxlength="6" placeholder="" aria-label="Код комнаты" />
             <button id="join-room" class="menu-button menu-button-join" type="button">Войти</button>
           </div>
-          <button id="performance-mode" class="menu-button menu-button-test" type="button">Тест</button>
           <p id="home-status" class="connection-status" role="status" aria-live="polite"></p>
         </div>
 
