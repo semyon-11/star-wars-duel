@@ -4,155 +4,37 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#070d16" />
-    <meta name="description" content="DUEL IN ORBIT — онлайн-дуэль на световых мечах." />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>DUEL IN ORBIT</title>
+    <title></title>
   </head>
   <body>
     <main id="app">
-      <header class="topbar">
-        <div class="brand-mark"><img src="/favicon.svg" alt="" /></div>
-        <div class="brand-title">DUEL <span>IN ORBIT</span></div>
-        <div class="system-status"><i></i> СИСТЕМА ГОТОВА</div>
-      </header>
-
       <section id="lobby" class="lobby">
-        <div id="home-card" class="launch-console">
-          <div class="console-topline">
-            <span>FLIGHT DECK <b>/ CONTROL</b></span>
-            <span class="console-index">SEC <b>07</b> · 01</span>
+        <div id="home-card" class="minimal-menu">
+          <button id="create-room" class="menu-button menu-button-primary" type="button">Создать комнату</button>
+          <div class="join-row">
+            <input id="room-code-input" type="text" inputmode="text" autocomplete="off" maxlength="6" placeholder="" aria-label="Код комнаты" />
+            <button id="join-room" class="menu-button menu-button-join" type="button">Войти</button>
           </div>
-
-          <div class="console-content">
-            <div class="hero-panel">
-              <div class="viewport-grid"></div>
-              <svg class="tie-schematic" viewBox="0 0 760 430" fill="none" aria-hidden="true">
-                <defs>
-                  <linearGradient id="wing" x1="0" y1="0" x2="1" y2="1">
-                    <stop stop-color="#a4c9e8" stop-opacity=".68"/>
-                    <stop offset="1" stop-color="#46739a" stop-opacity=".1"/>
-                  </linearGradient>
-                  <radialGradient id="cockpit" cx="45%" cy="35%" r="70%">
-                    <stop stop-color="#b9dfff" stop-opacity=".24"/>
-                    <stop offset=".58" stop-color="#4c83b1" stop-opacity=".12"/>
-                    <stop offset="1" stop-color="#091725" stop-opacity=".08"/>
-                  </radialGradient>
-                  <filter id="soft-glow" x="-50%" y="-50%" width="200%" height="200%">
-                    <feGaussianBlur stdDeviation="5" result="blur"/>
-                    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-                  </filter>
-                </defs>
-                <g stroke="#86b9e5" stroke-opacity=".48" stroke-width="2">
-                  <path d="M45 215 107 69h152l48 146-48 146H107Z" fill="url(#wing)" fill-opacity=".12"/>
-                  <path d="M715 215 653 69H501l-48 146 48 146h152Z" fill="url(#wing)" fill-opacity=".12"/>
-                  <path d="M78 215h188M494 215h188" stroke-opacity=".34"/>
-                  <path d="M107 69v292m152-292v292M653 69v292M501 69v292" stroke-opacity=".18"/>
-                  <path d="m107 105 152 220m-152 0 152-220M653 105 501 325m152 0L501 105" stroke-opacity=".12"/>
-                  <path d="M259 215h74m94 0h74" stroke-width="7" stroke-opacity=".4"/>
-                  <path d="M259 205h74m94 0h74" stroke="#bce3ff" stroke-width="1" stroke-opacity=".65"/>
-                </g>
-                <g filter="url(#soft-glow)">
-                  <circle cx="380" cy="215" r="94" fill="url(#cockpit)" stroke="#a8d1f1" stroke-opacity=".78" stroke-width="3"/>
-                  <circle cx="380" cy="215" r="77" stroke="#7eaed4" stroke-opacity=".34" stroke-width="1.5"/>
-                  <circle cx="380" cy="215" r="58" stroke="#8cc7f2" stroke-opacity=".24" stroke-dasharray="3 8"/>
-                  <path d="M380 121v188M286 215h188" stroke="#96c7ed" stroke-opacity=".18"/>
-                  <path d="M337 158q43-31 86 0l18 57-18 57q-43 31-86 0l-18-57Z" fill="#527fa5" fill-opacity=".13" stroke="#a6d9ff" stroke-opacity=".55" stroke-width="2"/>
-                  <path d="M337 215h86M380 158v114" stroke="#a9d8fa" stroke-opacity=".36"/>
-                </g>
-                <g fill="#c6e7ff">
-                  <circle cx="84" cy="105" r="2"/><circle cx="187" cy="48" r="1.5"/>
-                  <circle cx="282" cy="92" r="1.5"/><circle cx="682" cy="115" r="2"/>
-                  <circle cx="571" cy="51" r="1.5"/><circle cx="479" cy="82" r="1.5"/>
-                  <circle cx="137" cy="319" r="1.5"/><circle cx="627" cy="322" r="1.5"/>
-                </g>
-                <g stroke="#7bb5e8" stroke-opacity=".7" stroke-width="1.5">
-                  <path d="M380 24v24m0 334v24M190 215h24m332 0h24"/>
-                  <path d="M368 35h24m-24 356h24M201 203v24m358-24v24"/>
-                </g>
-              </svg>
-
-              <div class="hero-caption">
-                <span class="eyebrow">ДУЭЛЬНЫЙ ПРОТОКОЛ</span>
-                <h1>ВЫХОДИ<br /><em>НА ОРБИТУ</em></h1>
-                <div class="hero-coordinates"><span>ПИЛОТ</span><b>01</b><span>АРЕНА</span><b>АКТИВНА</b></div>
-              </div>
-
-              <div class="viewport-corner top-left"></div>
-              <div class="viewport-corner top-right"></div>
-              <div class="viewport-corner bottom-left"></div>
-              <div class="viewport-corner bottom-right"></div>
-            </div>
-
-            <div class="command-panel">
-              <div class="command-heading">
-                <span class="eyebrow">УПРАВЛЕНИЕ ПОЛЁТОМ</span>
-                <span class="ready-indicator"><i></i> ГОТОВ</span>
-              </div>
-
-              <button id="create-room" class="action-button primary-action" type="button">
-                <span>СОЗДАТЬ ДУЭЛЬ</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7"/></svg>
-              </button>
-
-              <div class="join-block">
-                <label for="room-code-input">КОД КОМНАТЫ</label>
-                <div class="join-row">
-                  <input id="room-code-input" type="text" inputmode="text" autocomplete="off" maxlength="6" placeholder="••••••" aria-label="Код комнаты" />
-                  <button id="join-room" class="join-button" type="button" aria-label="Подключиться к комнате">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
-                  </button>
-                </div>
-              </div>
-
-              <p id="home-status" class="status-message" role="status" aria-live="polite"></p>
-
-              <div class="panel-divider"></div>
-              <button id="performance-mode" class="performance-button" type="button">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16a9 9 0 1 1 18 0"/><path d="m12 13 4-5M6 19h12"/></svg>
-                <span>ТЕСТ ПРОИЗВОДИТЕЛЬНОСТИ</span>
-                <small>FPS</small>
-              </button>
-            </div>
-          </div>
-
-          <div class="console-footer">
-            <span>FLIGHT COMPUTER <b>ONLINE</b></span>
-            <div class="key-hints"><span>A / D</span> ДВИЖЕНИЕ <span>SPACE</span> ПРЫЖОК <span>ЛКМ</span> УДАР</div>
-            <span class="footer-frequency">60 <b>HZ</b></span>
-          </div>
+          <button id="performance-mode" class="menu-button menu-button-test" type="button">Тест</button>
+          <p id="home-status" class="sr-only" role="status" aria-live="polite"></p>
         </div>
 
-        <div id="room-card" class="mission-strip" hidden>
-          <div class="mission-code-block">
-            <span class="eyebrow">КОМНАТА</span>
-            <strong id="room-code-display">------</strong>
-          </div>
-          <div class="mission-status">
-            <i></i>
-            <p id="room-status" class="status-message" role="status" aria-live="polite">Подключаемся…</p>
-            <span id="player-role" class="player-role"></span>
-          </div>
-          <div class="mission-tools">
-            <button id="copy-invite" class="tool-button" type="button">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>
-              <span>КОПИРОВАТЬ</span>
-            </button>
-            <button id="leave-room" class="tool-button exit-tool" type="button">ВЫЙТИ</button>
-          </div>
+        <div id="room-card" class="room-controls" hidden>
+          <span id="room-code-display" class="sr-only">------</span>
+          <p id="room-status" class="sr-only" role="status" aria-live="polite">Подключаемся…</p>
+          <span id="player-role" class="sr-only"></span>
+          <button id="copy-invite" class="icon-button" type="button" aria-label="Скопировать приглашение" title="Скопировать приглашение">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>
+          </button>
+          <button id="leave-room" class="icon-button icon-button-danger" type="button" aria-label="Выйти из комнаты" title="Выйти из комнаты">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+          </button>
         </div>
 
-        <div id="performance-card" class="mission-strip performance-card" hidden>
-          <div class="mission-code-block">
-            <span class="eyebrow">ЛОКАЛЬНЫЙ РЕЖИМ</span>
-            <strong>ТЕСТ FPS</strong>
-          </div>
-          <div class="mission-status">
-            <i></i>
-            <p class="status-message">СЕТЕВОЕ ПОДКЛЮЧЕНИЕ НЕ ИСПОЛЬЗУЕТСЯ</p>
-          </div>
-          <div class="mission-tools">
-            <button id="exit-performance" class="tool-button exit-tool" type="button">ЗАВЕРШИТЬ ТЕСТ</button>
-          </div>
+        <div id="performance-card" class="room-controls" hidden>
+          <button id="exit-performance" class="icon-button icon-button-danger" type="button" aria-label="Завершить тест" title="Завершить тест">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
       </section>
 
