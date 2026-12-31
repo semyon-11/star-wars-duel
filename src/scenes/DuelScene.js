@@ -162,8 +162,18 @@ export default class DuelScene extends Phaser.Scene {
     };
 
     this.performanceElapsed = 0;
+    this.performanceHudElapsed = 0;
     this.botAttackCooldown = 1.0;
 
+    this.add.rectangle(640, 28, 112, 38, 0x030a15, 0.76)
+      .setDepth(19);
+    this.performanceText = this.add.text(640, 28, '0 fps', {
+      fontFamily: 'Arial, sans-serif',
+      fontSize: '18px',
+      fontStyle: 'bold',
+      color: '#d9efff',
+      align: 'center'
+    }).setOrigin(0.5).setDepth(20);
   }
 
   updatePerformanceCharacterPhysics(character, dt) {
@@ -239,6 +249,12 @@ export default class DuelScene extends Phaser.Scene {
       bot.attackTimer = Math.max(0, bot.attackTimer - dt);
     }
 
+    this.performanceHudElapsed += dt;
+    if (this.performanceHudElapsed >= 0.25) {
+      this.performanceHudElapsed = 0;
+      const fps = Math.round(this.game.loop.actualFps || 0);
+      this.performanceText.setText(`${fps} fps`);
+    }
   }
 
   updateHealthBars() {
